@@ -1,0 +1,44 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+type Project struct {
+	ent.Schema
+}
+
+func (Project) Mixin() []ent.Mixin {
+	return []ent.Mixin{UUIDIDMixin{}, TenantIDMixin{}, TimestampMixin{}}
+}
+
+func (Project) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("name").NotEmpty().MaxLen(200),
+		field.String("description").Optional(),
+		field.Enum("status").
+			Values("PLANNED", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED").
+			Default("PLANNED"),
+		field.Time("start_date").Optional().Nillable().SchemaType(map[string]string{dialect.Postgres: "date"}),
+		field.Time("end_date").Optional().Nillable().SchemaType(map[string]string{dialect.Postgres: "date"}),
+	}
+}
+
+func (Project) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("tenant", Tenant.Type).Ref("projects").Field("tenant_id").Unique().Required(),
+		edge.To("project_members", ProjectMember.Type),
+		edge.To("tasks", Task.Type),
+	}
+}
+
+func (Project) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("tenant_id", "id").Unique(),
+		index.Fields("tenant_id", "status", "updated_at"),
+	}
+}
