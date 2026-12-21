@@ -38,6 +38,7 @@ func (Task) Edges() []ent.Edge {
 		edge.From("created_by", Membership.Type).Ref("created_tasks").Field("created_by_membership_id").Unique(),
 		edge.To("comments", Comment.Type),
 		edge.To("attachments", Attachment.Type),
+		edge.To("notifications", Notification.Type),
 	}
 }
 

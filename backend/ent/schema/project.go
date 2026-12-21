@@ -39,6 +39,7 @@ func (Project) Edges() []ent.Edge {
 			Unique(),
 		edge.To("project_members", ProjectMember.Type),
 		edge.To("tasks", Task.Type),
+		edge.To("notifications", Notification.Type),
 	}
 }
 

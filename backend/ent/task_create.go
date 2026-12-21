@@ -9,6 +9,7 @@ import (
 	"projectsphere/backend/ent/attachment"
 	"projectsphere/backend/ent/comment"
 	"projectsphere/backend/ent/membership"
+	"projectsphere/backend/ent/notification"
 	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/tenant"
@@ -246,6 +247,21 @@ func (_c *TaskCreate) AddAttachments(v ...*Attachment) *TaskCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddAttachmentIDs(ids...)
+}
+
+// AddNotificationIDs adds the "notifications" edge to the Notification entity by IDs.
+func (_c *TaskCreate) AddNotificationIDs(ids ...uuid.UUID) *TaskCreate {
+	_c.mutation.AddNotificationIDs(ids...)
+	return _c
+}
+
+// AddNotifications adds the "notifications" edges to the Notification entity.
+func (_c *TaskCreate) AddNotifications(v ...*Notification) *TaskCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddNotificationIDs(ids...)
 }
 
 // Mutation returns the TaskMutation object of the builder.
@@ -505,6 +521,22 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.NotificationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   task.NotificationsTable,
+			Columns: []string{task.NotificationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(notification.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

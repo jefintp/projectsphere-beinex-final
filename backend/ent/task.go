@@ -63,9 +63,11 @@ type TaskEdges struct {
 	Comments []*Comment `json:"comments,omitempty"`
 	// Attachments holds the value of the attachments edge.
 	Attachments []*Attachment `json:"attachments,omitempty"`
+	// Notifications holds the value of the notifications edge.
+	Notifications []*Notification `json:"notifications,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes [7]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -128,6 +130,15 @@ func (e TaskEdges) AttachmentsOrErr() ([]*Attachment, error) {
 		return e.Attachments, nil
 	}
 	return nil, &NotLoadedError{edge: "attachments"}
+}
+
+// NotificationsOrErr returns the Notifications value or an error if the edge
+// was not loaded in eager-loading.
+func (e TaskEdges) NotificationsOrErr() ([]*Notification, error) {
+	if e.loadedTypes[6] {
+		return e.Notifications, nil
+	}
+	return nil, &NotLoadedError{edge: "notifications"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -274,6 +285,11 @@ func (_m *Task) QueryComments() *CommentQuery {
 // QueryAttachments queries the "attachments" edge of the Task entity.
 func (_m *Task) QueryAttachments() *AttachmentQuery {
 	return NewTaskClient(_m.config).QueryAttachments(_m)
+}
+
+// QueryNotifications queries the "notifications" edge of the Task entity.
+func (_m *Task) QueryNotifications() *NotificationQuery {
+	return NewTaskClient(_m.config).QueryNotifications(_m)
 }
 
 // Update returns a builder for updating this Task.

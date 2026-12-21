@@ -1,7 +1,8 @@
 # ProjectSphere Backend
 
 ProjectSphere's backend is a REST API built with Go, Gin, Ent, and PostgreSQL. It provides registration and
-authentication, tenant organization/user management, project and project membership management, and task management.
+authentication, tenant organization/user management, project and project membership management, task management, and
+database-backed notifications.
 
 ## Architecture
 
@@ -40,6 +41,7 @@ backend/
     organization/        Organization profile and user management
     projects/            Projects and project memberships
     tasks/               Tasks, assignments, search, and status changes
+    notifications/       Recipient-scoped notification API and transactional event creation
   migrations/            Versioned PostgreSQL integrity migrations
 ```
 
@@ -113,10 +115,12 @@ expected tables, indexes, foreign keys, and named integrity constraints. Current
 - `003_project_creator.sql`
 - `004_task_creator_and_statuses.sql`
 - `005_comment_content_validation.sql`
+- `006_notification_event_resources.sql`
 
 The API does not automatically migrate the database. It fails startup if schema verification fails.
 Task attachment metadata and tenant/task/uploader foreign-key constraints are already part of the Ent schema and
 `001_tenant_integrity.sql`; enabling the attachment API requires no additional migration.
+The notification migration adds event types and optional task/project references with composite tenant foreign keys.
 
 ## Start the application
 
@@ -201,7 +205,9 @@ selected by a request body or query parameter.
 
 Repositories scope tenant-owned queries and mutations by tenant. Resource authorization also checks project membership
 and task assignment where applicable. Composite database constraints prevent invalid cross-tenant relationships such as
-an assignment to a membership outside the task's project. Super Admin has no implicit tenant business-data bypass.
+an assignment to a membership outside the task's project. Notification queries additionally scope by the recipient
+membership and authenticated user; read actions cannot modify another user's notifications. Super Admin has no
+implicit tenant business-data bypass and cannot access tenant notifications.
 
 ## Implemented API endpoints
 
@@ -362,6 +368,54 @@ curl.exe -X POST "http://localhost:8080/api/v1/tasks/<task-id>/attachments" `
 The upload response contains attachment metadata (`id`, `task_id`, `original_filename`, `content_type`, `size_bytes`,
 `uploaded_by`, and `created_at`), but not the local storage key. `413` indicates the configured size limit was exceeded;
 `415` indicates the detected media type is not allowed. The local storage folder is ignored by Git.
+
+### Notifications
+
+Notification endpoints are available to Organization Admins, Project Managers, and Team Members. They are always scoped
+to the authenticated user's active tenant membership; the API does not accept a tenant selector or recipient ID.
+
+| Method | Path | Behavior |
+|---|---|---|
+| `GET` | `/api/v1/notifications` | List the authenticated user's notifications; returns `unread_count` for all pages |
+| `PATCH` | `/api/v1/notifications/{notificationID}/read` | Mark one owned notification as read |
+| `PATCH` | `/api/v1/notifications/read-all` | Mark all notifications owned by the user as read |
+
+The list accepts `page` (default `1`) and `page_size` (default `20`, maximum `100`). Event notifications are created in
+the same database transaction as their triggering change:
+
+- Task assignment and reassignment notify the new assignee.
+- Task status changes and new comments notify the task creator and current assignee, excluding the actor.
+- Project membership additions notify the member who was added.
+
+Notifications include an event type and an optional task or project ID for navigation. Deleting a task or project also
+removes its linked notifications; tenant/user ownership constraints remain enforced by the database and repository.
+
+Example list response:
+
+```json
+{
+  "notifications": [
+    {
+      "id": "d4a0b7f9-3a4b-4c0c-957f-1cc32e0c9091",
+      "event_type": "TASK_ASSIGNED",
+      "message": "You were assigned task \"Review onboarding flow\".",
+      "is_read": false,
+      "task_id": "ef364785-66b9-4bf1-9dad-0e1633732e63",
+      "created_at": "2026-12-21T07:30:00Z",
+      "updated_at": "2026-12-21T07:30:00Z"
+    }
+  ],
+  "unread_count": 1,
+  "page": 1,
+  "page_size": 20,
+  "total": 1
+}
+```
+
+```http
+PATCH /api/v1/notifications/d4a0b7f9-3a4b-4c0c-957f-1cc32e0c9091/read
+Authorization: Bearer <JWT>
+```
 
 ## HTTP status and error format
 

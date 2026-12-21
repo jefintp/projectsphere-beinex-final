@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     REST API for organization registration, authentication, organization user management, dashboards, projects, tasks,
-    and secure task attachments.
+    task notifications, and secure task attachments.
     Tenant context is derived from the authenticated identity. Client-supplied tenant identifiers are not an
     authorization source.
 servers:
@@ -16,6 +16,7 @@ tags:
   - name: Dashboard
   - name: Projects
   - name: Tasks
+  - name: Notifications
 paths:
   /health:
     get:
@@ -922,6 +923,75 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/notifications:
+    get:
+      tags: [Notifications]
+      summary: List the authenticated user's notifications
+      description: |
+        Lists notifications for the active tenant membership resolved from the authenticated identity. The unread_count
+        is the total unread count for that user and tenant, independent of the current page. No tenant selector is
+        accepted.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paginated notifications and unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Mark all of the authenticated user's notifications as read
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Number of unread notifications marked as read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAllNotificationsReadResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/notifications/{notificationID}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark one of the authenticated user's notifications as read
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: notificationID
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notification marked as read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     BearerAuth:
@@ -1753,3 +1823,59 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskAttachment'
+    Notification:
+      type: object
+      required: [id, event_type, message, is_read, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+          enum: [SYSTEM, TASK_ASSIGNED, TASK_REASSIGNED, TASK_STATUS_CHANGED, TASK_COMMENTED, PROJECT_MEMBER_ADDED]
+        message:
+          type: string
+        is_read:
+          type: boolean
+        task_id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    NotificationEnvelope:
+      type: object
+      required: [notification]
+      properties:
+        notification:
+          $ref: '#/components/schemas/Notification'
+    NotificationListResponse:
+      type: object
+      required: [notifications, unread_count, page, page_size, total]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        unread_count:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    MarkAllNotificationsReadResponse:
+      type: object
+      required: [updated_count]
+      properties:
+        updated_count:
+          type: integer
+          minimum: 0

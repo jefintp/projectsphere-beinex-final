@@ -14,6 +14,9 @@
       Menu
     </button>
     <div class="account">
+      @if (hasTenantNotifications()) {
+        <app-notification-bell />
+      }
       <div class="account-copy">
         <span class="account-name">{{ auth.currentUser()?.name }}</span>
         <span class="account-role">{{ roleLabel() }}</span>

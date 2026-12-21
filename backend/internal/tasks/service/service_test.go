@@ -72,14 +72,14 @@ func (*fakeTaskRepository) DeleteTask(context.Context, uuid.UUID, uuid.UUID) err
 }
 
 func (*fakeTaskRepository) AssignTask(
-	context.Context, uuid.UUID, uuid.UUID, uuid.UUID,
+	context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID,
 ) (*repository.TaskRecord, error) {
 	return nil, nil
 }
 
 func (r *fakeTaskRepository) UpdateTaskStatus(
 	_ context.Context,
-	tenantID, _ uuid.UUID,
+	tenantID, _, _ uuid.UUID,
 	_, nextStatus string,
 	memberID *uuid.UUID,
 ) error {
@@ -130,6 +130,26 @@ func TestCreateTaskUsesAuthenticatedTenantAndCreator(t *testing.T) {
 	}
 	if response.Title != "Ship feature" || response.Priority != dto.PriorityMedium {
 		t.Fatalf("task response has unexpected normalized fields: %+v", response)
+	}
+}
+
+func TestUpdateTaskStatusDoesNotNotifyWhenStatusIsUnchanged(t *testing.T) {
+	tenantID, taskID := uuid.New(), uuid.New()
+	repo := &fakeTaskRepository{record: &repository.TaskRecord{Task: &ent.Task{
+		ID: taskID, TenantID: tenantID, Status: task.StatusIN_PROGRESS,
+	}}}
+	service := New(repo, fakeTaskAuthorizer{
+		scope: authorization.TaskScope{TenantID: tenantID},
+	})
+
+	response, err := service.UpdateTaskStatus(context.Background(), authdto.Principal{
+		UserID: uuid.New(), Role: auth.RoleProjectManager, TenantID: &tenantID,
+	}, taskID, dto.UpdateTaskStatusRequest{Status: string(task.StatusIN_PROGRESS)})
+	if err != nil {
+		t.Fatalf("UpdateTaskStatus() error = %v", err)
+	}
+	if response.Status != string(task.StatusIN_PROGRESS) || repo.statusUpdates != 0 {
+		t.Fatalf("unchanged status update returned %+v after %d repository writes", response, repo.statusUpdates)
 	}
 }
 

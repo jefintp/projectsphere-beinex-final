@@ -1,5 +1,58 @@
-<section class="feature-page">
-  <p class="eyebrow">WORKSPACE</p>
-  <h1>Notifications</h1>
-  <p>Notification preferences and activity will be added in a later feature pass.</p>
+<section class="notification-page" aria-labelledby="notifications-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">WORKSPACE</p>
+      <h1 id="notifications-title">Notifications</h1>
+      <p class="summary">{{ unreadCount() }} unread</p>
+    </div>
+    <button class="mark-all" type="button" [disabled]="unreadCount() === 0 || markingAll()" (click)="markAllRead()">
+      {{ markingAll() ? 'Updating...' : 'Mark all as read' }}
+    </button>
+  </header>
+
+  @if (error()) {
+    <p class="notice notice-error" role="alert">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="notice notice-success" role="status">{{ success() }}</p>
+  }
+  @if (loading() && notifications().length === 0) {
+    <p aria-live="polite">Loading notifications...</p>
+  } @else if (notifications().length === 0) {
+    <p class="empty-state">You're all caught up. New activity will appear here.</p>
+  } @else {
+    <div class="notification-list" aria-live="polite">
+      @for (notification of notifications(); track notification.id) {
+        <article class="notification-card" [class.notification-card-unread]="!notification.is_read">
+          <div class="notification-copy">
+            <p class="notification-type">{{ eventLabel(notification.event_type) }}</p>
+            <p class="notification-message">{{ notification.message }}</p>
+            <time class="notification-time" [attr.datetime]="notification.created_at">
+              {{ notification.created_at | date: 'medium' }}
+            </time>
+          </div>
+          <div class="notification-actions">
+            <a [href]="notificationUrl(notification)" (click)="openNotification($event, notification)">
+              {{ notification.task_id ? 'Open task' : notification.project_id ? 'Open project' : 'View notifications' }}
+            </a>
+            @if (!notification.is_read) {
+              <button
+                class="text-button"
+                type="button"
+                [disabled]="markingID() !== null"
+                (click)="markRead(notification)"
+              >
+                {{ markingID() === notification.id ? 'Updating...' : 'Mark as read' }}
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+    @if (hasMore()) {
+      <button class="load-more" type="button" [disabled]="loading()" (click)="loadMore()">
+        {{ loading() ? 'Loading…' : 'Load more' }}
+      </button>
+    }
+  }
 </section>

@@ -20,8 +20,8 @@ type Repository interface {
 	GetTask(context.Context, uuid.UUID, uuid.UUID) (*repository.TaskRecord, error)
 	UpdateTask(context.Context, uuid.UUID, uuid.UUID, string, string, string, *time.Time) (*repository.TaskRecord, error)
 	DeleteTask(context.Context, uuid.UUID, uuid.UUID) error
-	AssignTask(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*repository.TaskRecord, error)
-	UpdateTaskStatus(context.Context, uuid.UUID, uuid.UUID, string, string, *uuid.UUID) error
+	AssignTask(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (*repository.TaskRecord, error)
+	UpdateTaskStatus(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, string, *uuid.UUID) error
 }
 
 type Authorizer interface {
@@ -228,7 +228,7 @@ func (s *Service) AssignTask(
 	if err != nil {
 		return dto.TaskResponse{}, err
 	}
-	record, err := s.repository.AssignTask(ctx, tenantID, taskID, request.AssignedUserID)
+	record, err := s.repository.AssignTask(ctx, tenantID, principal.UserID, taskID, request.AssignedUserID)
 	if err != nil {
 		return dto.TaskResponse{}, publicOrInternal(err)
 	}
@@ -258,6 +258,9 @@ func (s *Service) UpdateTaskStatus(
 	if err != nil {
 		return dto.TaskResponse{}, publicOrInternal(err)
 	}
+	if string(current.Task.Status) == request.Status {
+		return taskResponse(current), nil
+	}
 	var teamMemberID *uuid.UUID
 	if principal.Role == auth.RoleTeamMember {
 		if scope.MembershipID == nil {
@@ -271,6 +274,7 @@ func (s *Service) UpdateTaskStatus(
 	if err := s.repository.UpdateTaskStatus(
 		ctx,
 		scope.TenantID,
+		principal.UserID,
 		taskID,
 		string(current.Task.Status),
 		request.Status,

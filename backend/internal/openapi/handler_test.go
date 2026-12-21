@@ -29,6 +29,7 @@ func TestOpenAPISpecIsServed(t *testing.T) {
 		"/api/v1/organization/users:",
 		"/api/v1/projects:",
 		"/api/v1/tasks:",
+		"/api/v1/notifications:",
 		"/health:",
 	} {
 		if !strings.Contains(response.Body.String(), expected) {
@@ -73,6 +74,9 @@ func TestOpenAPISpecIsValidYAMLAndDeclaresImplementedRoutes(t *testing.T) {
 		"/api/v1/tasks/{taskID}/attachments/{attachmentID}": {"get"},
 		"/api/v1/tasks/{taskID}/assignee":                   {"patch"},
 		"/api/v1/tasks/{taskID}/status":                     {"patch"},
+		"/api/v1/notifications":                             {"get"},
+		"/api/v1/notifications/read-all":                    {"patch"},
+		"/api/v1/notifications/{notificationID}/read":       {"patch"},
 	}
 	if len(document.Paths) != len(expected) {
 		t.Errorf("OpenAPI path count = %d, want %d", len(document.Paths), len(expected))

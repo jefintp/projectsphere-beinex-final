@@ -10,6 +10,7 @@ import (
 	"projectsphere/backend/ent/attachment"
 	"projectsphere/backend/ent/comment"
 	"projectsphere/backend/ent/membership"
+	"projectsphere/backend/ent/notification"
 	"projectsphere/backend/ent/predicate"
 	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/task"
@@ -25,16 +26,17 @@ import (
 // TaskQuery is the builder for querying Task entities.
 type TaskQuery struct {
 	config
-	ctx             *QueryContext
-	order           []task.OrderOption
-	inters          []Interceptor
-	predicates      []predicate.Task
-	withTenant      *TenantQuery
-	withProject     *ProjectQuery
-	withAssignee    *MembershipQuery
-	withCreatedBy   *MembershipQuery
-	withComments    *CommentQuery
-	withAttachments *AttachmentQuery
+	ctx               *QueryContext
+	order             []task.OrderOption
+	inters            []Interceptor
+	predicates        []predicate.Task
+	withTenant        *TenantQuery
+	withProject       *ProjectQuery
+	withAssignee      *MembershipQuery
+	withCreatedBy     *MembershipQuery
+	withComments      *CommentQuery
+	withAttachments   *AttachmentQuery
+	withNotifications *NotificationQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -196,6 +198,28 @@ func (_q *TaskQuery) QueryAttachments() *AttachmentQuery {
 			sqlgraph.From(task.Table, task.FieldID, selector),
 			sqlgraph.To(attachment.Table, attachment.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, task.AttachmentsTable, task.AttachmentsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryNotifications chains the current query on the "notifications" edge.
+func (_q *TaskQuery) QueryNotifications() *NotificationQuery {
+	query := (&NotificationClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(task.Table, task.FieldID, selector),
+			sqlgraph.To(notification.Table, notification.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, task.NotificationsTable, task.NotificationsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -390,17 +414,18 @@ func (_q *TaskQuery) Clone() *TaskQuery {
 		return nil
 	}
 	return &TaskQuery{
-		config:          _q.config,
-		ctx:             _q.ctx.Clone(),
-		order:           append([]task.OrderOption{}, _q.order...),
-		inters:          append([]Interceptor{}, _q.inters...),
-		predicates:      append([]predicate.Task{}, _q.predicates...),
-		withTenant:      _q.withTenant.Clone(),
-		withProject:     _q.withProject.Clone(),
-		withAssignee:    _q.withAssignee.Clone(),
-		withCreatedBy:   _q.withCreatedBy.Clone(),
-		withComments:    _q.withComments.Clone(),
-		withAttachments: _q.withAttachments.Clone(),
+		config:            _q.config,
+		ctx:               _q.ctx.Clone(),
+		order:             append([]task.OrderOption{}, _q.order...),
+		inters:            append([]Interceptor{}, _q.inters...),
+		predicates:        append([]predicate.Task{}, _q.predicates...),
+		withTenant:        _q.withTenant.Clone(),
+		withProject:       _q.withProject.Clone(),
+		withAssignee:      _q.withAssignee.Clone(),
+		withCreatedBy:     _q.withCreatedBy.Clone(),
+		withComments:      _q.withComments.Clone(),
+		withAttachments:   _q.withAttachments.Clone(),
+		withNotifications: _q.withNotifications.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -470,6 +495,17 @@ func (_q *TaskQuery) WithAttachments(opts ...func(*AttachmentQuery)) *TaskQuery 
 		opt(query)
 	}
 	_q.withAttachments = query
+	return _q
+}
+
+// WithNotifications tells the query-builder to eager-load the nodes that are connected to
+// the "notifications" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TaskQuery) WithNotifications(opts ...func(*NotificationQuery)) *TaskQuery {
+	query := (&NotificationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withNotifications = query
 	return _q
 }
 
@@ -551,13 +587,14 @@ func (_q *TaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Task, e
 	var (
 		nodes       = []*Task{}
 		_spec       = _q.querySpec()
-		loadedTypes = [6]bool{
+		loadedTypes = [7]bool{
 			_q.withTenant != nil,
 			_q.withProject != nil,
 			_q.withAssignee != nil,
 			_q.withCreatedBy != nil,
 			_q.withComments != nil,
 			_q.withAttachments != nil,
+			_q.withNotifications != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -613,6 +650,13 @@ func (_q *TaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Task, e
 		if err := _q.loadAttachments(ctx, query, nodes,
 			func(n *Task) { n.Edges.Attachments = []*Attachment{} },
 			func(n *Task, e *Attachment) { n.Edges.Attachments = append(n.Edges.Attachments, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withNotifications; query != nil {
+		if err := _q.loadNotifications(ctx, query, nodes,
+			func(n *Task) { n.Edges.Notifications = []*Notification{} },
+			func(n *Task, e *Notification) { n.Edges.Notifications = append(n.Edges.Notifications, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -796,6 +840,39 @@ func (_q *TaskQuery) loadAttachments(ctx context.Context, query *AttachmentQuery
 		node, ok := nodeids[fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "task_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *TaskQuery) loadNotifications(ctx context.Context, query *NotificationQuery, nodes []*Task, init func(*Task), assign func(*Task, *Notification)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Task)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(notification.FieldTaskID)
+	}
+	query.Where(predicate.Notification(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(task.NotificationsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.TaskID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "task_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "task_id" returned %v for node %v`, *fk, n.ID)
 		}
 		assign(node, n)
 	}

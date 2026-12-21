@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"projectsphere/backend/ent"
 	"projectsphere/backend/ent/membership"
+	notificationmodel "projectsphere/backend/ent/notification"
 	"projectsphere/backend/ent/predicate"
 	projectmodel "projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/projectmember"
@@ -18,6 +19,7 @@ import (
 	"projectsphere/backend/ent/user"
 	"projectsphere/backend/internal/auth"
 	"projectsphere/backend/internal/auth/authorization"
+	notificationrepo "projectsphere/backend/internal/notifications/repository"
 	"projectsphere/backend/internal/projects/dto"
 
 	"github.com/google/uuid"
@@ -459,6 +461,18 @@ func (r *Repository) AddMember(
 	projectMember.Edges.Membership = member
 	result, err = projectMemberRecord(projectMember)
 	if err != nil {
+		return nil, err
+	}
+	if err := notificationrepo.CreateInTransaction(
+		ctx,
+		tx,
+		tenantID,
+		member,
+		notificationmodel.EventTypePROJECT_MEMBER_ADDED,
+		fmt.Sprintf("You were added to project %q.", projectEntity.Name),
+		nil,
+		&projectEntity.ID,
+	); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

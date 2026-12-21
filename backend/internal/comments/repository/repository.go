@@ -11,11 +11,13 @@ import (
 	"projectsphere/backend/ent"
 	commentmodel "projectsphere/backend/ent/comment"
 	"projectsphere/backend/ent/membership"
+	notificationmodel "projectsphere/backend/ent/notification"
 	"projectsphere/backend/ent/project"
 	taskmodel "projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/tenant"
 	"projectsphere/backend/ent/user"
 	"projectsphere/backend/internal/auth"
+	notificationrepo "projectsphere/backend/internal/notifications/repository"
 )
 
 type Repository struct {
@@ -133,6 +135,26 @@ func (r *Repository) CreateComment(
 	created.Edges.Author = author
 	created.Edges.Task = task
 	created.Edges.Tenant = organization
+	var recipientIDs []uuid.UUID
+	if task.CreatedByMembershipID != nil {
+		recipientIDs = append(recipientIDs, *task.CreatedByMembershipID)
+	}
+	if task.AssignedMembershipID != nil {
+		recipientIDs = append(recipientIDs, *task.AssignedMembershipID)
+	}
+	if err := notificationrepo.CreateForMemberships(
+		ctx,
+		tx,
+		tenantID,
+		userID,
+		notificationmodel.EventTypeTASK_COMMENTED,
+		fmt.Sprintf("New comment on task %q.", task.Title),
+		&task.ID,
+		nil,
+		recipientIDs...,
+	); err != nil {
+		return nil, err
+	}
 	result = commentRecord(created)
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit comment creation: %w", err)

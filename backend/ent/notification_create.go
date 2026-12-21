@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/notification"
+	"projectsphere/backend/ent/project"
+	"projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/tenant"
 	"time"
 
@@ -83,6 +85,48 @@ func (_c *NotificationCreate) SetNillableIsRead(v *bool) *NotificationCreate {
 	return _c
 }
 
+// SetEventType sets the "event_type" field.
+func (_c *NotificationCreate) SetEventType(v notification.EventType) *NotificationCreate {
+	_c.mutation.SetEventType(v)
+	return _c
+}
+
+// SetNillableEventType sets the "event_type" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableEventType(v *notification.EventType) *NotificationCreate {
+	if v != nil {
+		_c.SetEventType(*v)
+	}
+	return _c
+}
+
+// SetTaskID sets the "task_id" field.
+func (_c *NotificationCreate) SetTaskID(v uuid.UUID) *NotificationCreate {
+	_c.mutation.SetTaskID(v)
+	return _c
+}
+
+// SetNillableTaskID sets the "task_id" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableTaskID(v *uuid.UUID) *NotificationCreate {
+	if v != nil {
+		_c.SetTaskID(*v)
+	}
+	return _c
+}
+
+// SetProjectID sets the "project_id" field.
+func (_c *NotificationCreate) SetProjectID(v uuid.UUID) *NotificationCreate {
+	_c.mutation.SetProjectID(v)
+	return _c
+}
+
+// SetNillableProjectID sets the "project_id" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableProjectID(v *uuid.UUID) *NotificationCreate {
+	if v != nil {
+		_c.SetProjectID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *NotificationCreate) SetID(v uuid.UUID) *NotificationCreate {
 	_c.mutation.SetID(v)
@@ -111,6 +155,16 @@ func (_c *NotificationCreate) SetRecipientID(id uuid.UUID) *NotificationCreate {
 // SetRecipient sets the "recipient" edge to the Membership entity.
 func (_c *NotificationCreate) SetRecipient(v *Membership) *NotificationCreate {
 	return _c.SetRecipientID(v.ID)
+}
+
+// SetTask sets the "task" edge to the Task entity.
+func (_c *NotificationCreate) SetTask(v *Task) *NotificationCreate {
+	return _c.SetTaskID(v.ID)
+}
+
+// SetProject sets the "project" edge to the Project entity.
+func (_c *NotificationCreate) SetProject(v *Project) *NotificationCreate {
+	return _c.SetProjectID(v.ID)
 }
 
 // Mutation returns the NotificationMutation object of the builder.
@@ -160,6 +214,10 @@ func (_c *NotificationCreate) defaults() {
 		v := notification.DefaultIsRead
 		_c.mutation.SetIsRead(v)
 	}
+	if _, ok := _c.mutation.EventType(); !ok {
+		v := notification.DefaultEventType
+		_c.mutation.SetEventType(v)
+	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := notification.DefaultID()
 		_c.mutation.SetID(v)
@@ -190,6 +248,14 @@ func (_c *NotificationCreate) check() error {
 	}
 	if _, ok := _c.mutation.IsRead(); !ok {
 		return &ValidationError{Name: "is_read", err: errors.New(`ent: missing required field "Notification.is_read"`)}
+	}
+	if _, ok := _c.mutation.EventType(); !ok {
+		return &ValidationError{Name: "event_type", err: errors.New(`ent: missing required field "Notification.event_type"`)}
+	}
+	if v, ok := _c.mutation.EventType(); ok {
+		if err := notification.EventTypeValidator(v); err != nil {
+			return &ValidationError{Name: "event_type", err: fmt.Errorf(`ent: validator failed for field "Notification.event_type": %w`, err)}
+		}
 	}
 	if len(_c.mutation.TenantIDs()) == 0 {
 		return &ValidationError{Name: "tenant", err: errors.New(`ent: missing required edge "Notification.tenant"`)}
@@ -248,6 +314,10 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 		_spec.SetField(notification.FieldIsRead, field.TypeBool, value)
 		_node.IsRead = value
 	}
+	if value, ok := _c.mutation.EventType(); ok {
+		_spec.SetField(notification.FieldEventType, field.TypeEnum, value)
+		_node.EventType = value
+	}
 	if nodes := _c.mutation.TenantIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -280,6 +350,40 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.RecipientMembershipID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TaskIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.TaskTable,
+			Columns: []string{notification.TaskColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.TaskID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ProjectIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.ProjectTable,
+			Columns: []string{notification.ProjectColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ProjectID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

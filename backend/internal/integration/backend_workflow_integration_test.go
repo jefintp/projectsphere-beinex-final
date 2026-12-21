@@ -44,6 +44,10 @@ import (
 	dashboardRepository "projectsphere/backend/internal/dashboard/repository"
 	dashboardRoutes "projectsphere/backend/internal/dashboard/routes"
 	dashboardService "projectsphere/backend/internal/dashboard/service"
+	notificationHandler "projectsphere/backend/internal/notifications/handler"
+	notificationRepository "projectsphere/backend/internal/notifications/repository"
+	notificationRoutes "projectsphere/backend/internal/notifications/routes"
+	notificationService "projectsphere/backend/internal/notifications/service"
 	orgHandler "projectsphere/backend/internal/organization/handler"
 	orgRepository "projectsphere/backend/internal/organization/repository"
 	orgRoutes "projectsphere/backend/internal/organization/routes"
@@ -97,6 +101,7 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	emails := map[string]string{
 		"adminA": "admin-a-" + uuid.NewString() + "@integration.test",
 		"teamA":  "team-a-" + uuid.NewString() + "@integration.test",
+		"teamA2": "team-a2-" + uuid.NewString() + "@integration.test",
 		"spareA": "spare-a-" + uuid.NewString() + "@integration.test",
 		"adminB": "admin-b-" + uuid.NewString() + "@integration.test",
 		"teamB":  "team-b-" + uuid.NewString() + "@integration.test",
@@ -479,6 +484,113 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	}), http.StatusNotFound)
 	requireStatus(t, post(commentPath, teamAToken, map[string]string{"content": "   "}), http.StatusBadRequest)
 
+	teamA2 := createOrganizationUser(t, post, adminAToken, emails["teamA2"], "Team A Two")
+	teamA2Token := login(t, post, emails["teamA2"], integrationPassword)
+	requireStatus(t, post(projectPathA+"/members", adminAToken, map[string]string{
+		"user_id": teamA2.ID.String(),
+	}), http.StatusCreated)
+	requireStatus(t, patch("/api/v1/tasks/"+commentTask.ID.String()+"/assignee", adminAToken, map[string]string{
+		"assigned_user_id": teamA2.ID.String(),
+	}), http.StatusOK)
+
+	type testNotification struct {
+		ID        uuid.UUID  `json:"id"`
+		EventType string     `json:"event_type"`
+		TaskID    *uuid.UUID `json:"task_id"`
+		ProjectID *uuid.UUID `json:"project_id"`
+		IsRead    bool       `json:"is_read"`
+	}
+	type notificationList struct {
+		Notifications []testNotification `json:"notifications"`
+		UnreadCount   int                `json:"unread_count"`
+	}
+	readNotifications := func(bearer string) notificationList {
+		t.Helper()
+		response := get("/api/v1/notifications", bearer)
+		requireStatus(t, response, http.StatusOK)
+		var result notificationList
+		if err := json.Unmarshal(response.recorder.Body.Bytes(), &result); err != nil {
+			t.Fatalf("decode notification list: %v", err)
+		}
+		return result
+	}
+	teamANotifications := readNotifications(teamAToken)
+	if teamANotifications.UnreadCount < 2 {
+		t.Fatalf("Team A unread notification count = %d, want assignment and membership events", teamANotifications.UnreadCount)
+	}
+	var teamANotificationID uuid.UUID
+	foundAssignment, foundMembership := false, false
+	for _, item := range teamANotifications.Notifications {
+		if item.ID == uuid.Nil {
+			t.Fatal("notification response omitted its ID")
+		}
+		if item.EventType == "TASK_ASSIGNED" && item.TaskID != nil && *item.TaskID == taskA.ID {
+			foundAssignment = true
+			teamANotificationID = item.ID
+		}
+		if item.EventType == "PROJECT_MEMBER_ADDED" && item.ProjectID != nil && *item.ProjectID == projectA.ID {
+			foundMembership = true
+		}
+	}
+	if !foundAssignment || !foundMembership {
+		t.Fatalf("Team A did not receive expected assignment and membership notifications: %+v", teamANotifications)
+	}
+	adminANotifications := readNotifications(adminAToken)
+	foundStatus, foundComment := false, false
+	for _, item := range adminANotifications.Notifications {
+		if item.EventType == "TASK_STATUS_CHANGED" && item.TaskID != nil && *item.TaskID == taskA.ID {
+			foundStatus = true
+		}
+		if item.EventType == "TASK_COMMENTED" && item.TaskID != nil && *item.TaskID == commentTask.ID {
+			foundComment = true
+		}
+	}
+	if !foundStatus || !foundComment {
+		t.Fatalf("Organization Admin did not receive expected task activity notifications: %+v", adminANotifications)
+	}
+	teamA2Notifications := readNotifications(teamA2Token)
+	foundReassignment := false
+	for _, item := range teamA2Notifications.Notifications {
+		if item.EventType == "TASK_REASSIGNED" && item.TaskID != nil && *item.TaskID == commentTask.ID {
+			foundReassignment = true
+		}
+	}
+	if !foundReassignment {
+		t.Fatalf("new assignee did not receive reassignment notification: %+v", teamA2Notifications)
+	}
+	if teamANotificationID == uuid.Nil {
+		t.Fatal("could not locate Team A notification for read-access checks")
+	}
+	requireStatus(t, get("/api/v1/notifications?page=1&page_size=101", teamAToken), http.StatusBadRequest)
+	requireStatus(t, get("/api/v1/notifications", ""), http.StatusUnauthorized)
+	requireStatus(t, patch("/api/v1/notifications/"+teamANotificationID.String()+"/read", adminAToken, nil), http.StatusNotFound)
+	teamBToken := login(t, post, emails["teamB"], integrationPassword)
+	teamBNotifications := readNotifications(teamBToken)
+	var teamBNotificationID uuid.UUID
+	for _, item := range teamBNotifications.Notifications {
+		if item.EventType == "TASK_ASSIGNED" && item.TaskID != nil && *item.TaskID == taskB.ID {
+			teamBNotificationID = item.ID
+			break
+		}
+	}
+	if teamBNotificationID == uuid.Nil {
+		t.Fatalf("Organization B assignee did not receive task assignment notification: %+v", teamBNotifications)
+	}
+	requireStatus(t, patch("/api/v1/notifications/"+teamBNotificationID.String()+"/read", adminAToken, nil), http.StatusNotFound)
+	markedRead := patch("/api/v1/notifications/"+teamANotificationID.String()+"/read", teamAToken, nil)
+	requireStatus(t, markedRead, http.StatusOK)
+	if !bytes.Contains(markedRead.recorder.Body.Bytes(), []byte(`"is_read":true`)) {
+		t.Fatalf("mark-read response did not confirm the change: %s", markedRead.recorder.Body.String())
+	}
+	markedAll := patch("/api/v1/notifications/read-all", teamAToken, nil)
+	requireStatus(t, markedAll, http.StatusOK)
+	if got := readNotifications(teamAToken).UnreadCount; got != 0 {
+		t.Fatalf("Team A unread count after marking all read = %d, want 0", got)
+	}
+	if got := readNotifications(adminAToken).UnreadCount; got < 2 {
+		t.Fatalf("Organization Admin notifications were affected by Team A read actions: %d", got)
+	}
+
 	requireStatus(t, put(taskPathA, teamAToken, map[string]string{
 		"title": "Unauthorized edit", "description": "", "priority": "LOW",
 	}), http.StatusForbidden)
@@ -646,6 +758,11 @@ func integrationRouter(t *testing.T, client *ent.Client) *gin.Engine {
 	dashboardRoutes.Register(
 		router,
 		dashboardHandler.New(dashboardService.New(dashboardRepository.New(client), authorizer)),
+		authentication,
+	)
+	notificationRoutes.Register(
+		router,
+		notificationHandler.New(notificationService.New(notificationRepository.New(client))),
 		authentication,
 	)
 	return router
@@ -885,6 +1002,7 @@ func cleanupIntegrationFixtures(
 			)`,
 			`DELETE FROM "comments" WHERE "tenant_id" = $1`,
 			`DELETE FROM "attachments" WHERE "tenant_id" = $1`,
+			`DELETE FROM "notifications" WHERE "tenant_id" = $1`,
 			`DELETE FROM "tasks" WHERE "tenant_id" = $1`,
 			`DELETE FROM "project_members" WHERE "tenant_id" = $1`,
 			`DELETE FROM "projects" WHERE "tenant_id" = $1`,

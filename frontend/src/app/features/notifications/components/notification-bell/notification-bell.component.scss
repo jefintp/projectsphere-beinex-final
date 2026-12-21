@@ -1,0 +1,172 @@
+:host {
+  display: block;
+}
+
+.notification-control {
+  position: relative;
+}
+
+.notification-trigger {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 2.5rem;
+  justify-content: center;
+  padding: var(--space-2);
+  position: relative;
+  width: 2.5rem;
+}
+
+.notification-trigger:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-brand-strong);
+}
+
+.notification-trigger svg {
+  height: 1.35rem;
+  width: 1.35rem;
+}
+
+.notification-badge {
+  align-items: center;
+  background: var(--color-brand);
+  border: 2px solid var(--color-surface);
+  border-radius: 999px;
+  color: var(--color-on-brand);
+  display: inline-flex;
+  font-size: 0.65rem;
+  font-weight: 750;
+  height: 1.2rem;
+  justify-content: center;
+  min-width: 1.2rem;
+  padding: 0 0.2rem;
+  position: absolute;
+  right: -0.2rem;
+  top: -0.2rem;
+}
+
+.notification-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  max-width: calc(100vw - 2rem);
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-3));
+  width: 25rem;
+  z-index: 10;
+}
+
+.notification-panel-heading {
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding: var(--space-4);
+}
+
+.notification-panel-heading h2 {
+  color: var(--color-ink);
+  font-size: 1rem;
+  margin: 0;
+}
+
+.notification-panel-heading span,
+.notification-panel-item time {
+  color: var(--color-muted);
+  display: block;
+  font-size: 0.78rem;
+  margin-top: var(--space-1);
+}
+
+.notification-mark-all {
+  background: transparent;
+  border: 0;
+  color: var(--color-brand-strong);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  padding: var(--space-2);
+}
+
+.notification-mark-all:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.notification-panel-list {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.notification-panel-item {
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-ink);
+  display: block;
+  line-height: 1.45;
+  padding: var(--space-3) var(--space-4);
+  text-decoration: none;
+}
+
+.notification-panel-item:hover {
+  background: var(--color-surface-hover);
+}
+
+.notification-panel-item-unread {
+  border-left: 0.2rem solid var(--color-brand);
+}
+
+.notification-panel-type {
+  color: var(--color-muted);
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  margin-bottom: var(--space-1);
+  text-transform: uppercase;
+}
+
+.notification-panel-state,
+.notification-panel-error {
+  line-height: 1.5;
+  margin: 0;
+  padding: var(--space-4);
+}
+
+.notification-panel-state {
+  color: var(--color-muted);
+}
+
+.notification-panel-error {
+  background: var(--color-error-surface);
+  color: var(--color-error);
+}
+
+.notification-panel-all {
+  color: var(--color-brand-strong);
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 650;
+  padding: var(--space-3) var(--space-4);
+  text-align: center;
+  text-decoration: none;
+}
+
+.notification-panel-all:hover {
+  background: var(--color-surface-hover);
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .notification-panel {
+    right: -0.5rem;
+    width: calc(100vw - 2rem);
+  }
+}

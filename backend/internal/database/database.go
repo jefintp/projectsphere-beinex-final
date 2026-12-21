@@ -34,11 +34,15 @@ var requiredConstraints = []string{
 	"fk_attachments_task_tenant",
 	"fk_attachments_uploader_tenant",
 	"fk_notifications_recipient_tenant",
+	"fk_notifications_task_tenant",
+	"fk_notifications_project_tenant",
 	"fk_audit_logs_actor_membership_tenant",
 	"ck_users_email_normalized",
 	"ck_comments_content",
 	"ck_projects_date_order",
 	"ck_attachments_positive_size",
+	"ck_notifications_event_type",
+	"ck_notifications_event_resource",
 	"ck_audit_logs_actor_scope",
 }
 
@@ -118,6 +122,7 @@ func (d *Database) Migrate(ctx context.Context) error {
 		"003_project_creator",
 		"004_task_creator_and_statuses",
 		"005_comment_content_validation",
+		"006_notification_event_resources",
 	} {
 		script, err := migrations.Files.ReadFile(version + ".sql")
 		if err != nil {

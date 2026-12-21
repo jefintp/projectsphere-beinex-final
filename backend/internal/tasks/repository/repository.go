@@ -18,6 +18,9 @@ import (
 	"projectsphere/backend/ent/user"
 	"projectsphere/backend/internal/auth"
 	"projectsphere/backend/internal/auth/authorization"
+	notificationrepo "projectsphere/backend/internal/notifications/repository"
+
+	notificationmodel "projectsphere/backend/ent/notification"
 
 	"github.com/google/uuid"
 )
@@ -126,6 +129,19 @@ func (r *Repository) CreateTask(
 	created.Edges.CreatedBy = creator
 	if assignee != nil {
 		created.Edges.Assignee = assignee
+		if err := notificationrepo.CreateForMemberships(
+			ctx,
+			tx,
+			tenantID,
+			creatorUserID,
+			notificationmodel.EventTypeTASK_ASSIGNED,
+			fmt.Sprintf("You were assigned task %q.", created.Title),
+			&created.ID,
+			nil,
+			assignee.ID,
+		); err != nil {
+			return nil, err
+		}
 	}
 	result = taskRecord(created)
 	if err := tx.Commit(); err != nil {
@@ -256,6 +272,7 @@ func (r *Repository) DeleteTask(ctx context.Context, tenantID, taskID uuid.UUID)
 func (r *Repository) AssignTask(
 	ctx context.Context,
 	tenantID uuid.UUID,
+	actorUserID uuid.UUID,
 	taskID uuid.UUID,
 	assignedUserID uuid.UUID,
 ) (*TaskRecord, error) {
@@ -289,12 +306,32 @@ func (r *Repository) AssignTask(
 	if err := requireActiveProjectMember(ctx, tx, tenantID, taskEntity.ProjectID, assignee.ID); err != nil {
 		return nil, err
 	}
+	previousAssigneeID := taskEntity.AssignedMembershipID
 	_, err = tx.Task.UpdateOneID(taskID).
 		Where(taskmodel.TenantIDEQ(tenantID)).
 		SetAssignee(assignee).
 		Save(ctx)
 	if err != nil {
 		return nil, writeError(err)
+	}
+	if previousAssigneeID == nil || *previousAssigneeID != assignee.ID {
+		eventType := notificationmodel.EventTypeTASK_ASSIGNED
+		if previousAssigneeID != nil {
+			eventType = notificationmodel.EventTypeTASK_REASSIGNED
+		}
+		if err := notificationrepo.CreateForMemberships(
+			ctx,
+			tx,
+			tenantID,
+			actorUserID,
+			eventType,
+			fmt.Sprintf("You were assigned task %q.", taskEntity.Title),
+			&taskEntity.ID,
+			nil,
+			assignee.ID,
+		); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit task assignment: %w", err)
@@ -306,6 +343,7 @@ func (r *Repository) AssignTask(
 func (r *Repository) UpdateTaskStatus(
 	ctx context.Context,
 	tenantID uuid.UUID,
+	actorUserID uuid.UUID,
 	taskID uuid.UUID,
 	expectedStatus string,
 	nextStatus string,
@@ -320,6 +358,19 @@ func (r *Repository) UpdateTaskStatus(
 
 	if err := requireActiveTenant(ctx, tx, tenantID); err != nil {
 		return err
+	}
+	taskEntity, err := tx.Task.Query().
+		Where(
+			taskmodel.IDEQ(taskID),
+			taskmodel.TenantIDEQ(tenantID),
+			taskmodel.HasProjectWith(project.TenantIDEQ(tenantID)),
+		).
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return auth.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("find tenant task for status update: %w", err)
 	}
 	predicates := []predicate.Task{
 		taskmodel.IDEQ(taskID),
@@ -343,20 +394,27 @@ func (r *Repository) UpdateTaskStatus(
 		return writeError(err)
 	}
 	if updated != 1 {
-		exists, err := tx.Task.Query().
-			Where(
-				taskmodel.IDEQ(taskID),
-				taskmodel.TenantIDEQ(tenantID),
-				taskmodel.HasProjectWith(project.TenantIDEQ(tenantID)),
-			).
-			Exist(ctx)
-		if err != nil {
-			return fmt.Errorf("verify task after status conflict: %w", err)
-		}
-		if !exists {
-			return auth.ErrNotFound
-		}
 		return auth.ErrTaskStatusConflict
+	}
+	var recipientIDs []uuid.UUID
+	if taskEntity.CreatedByMembershipID != nil {
+		recipientIDs = append(recipientIDs, *taskEntity.CreatedByMembershipID)
+	}
+	if taskEntity.AssignedMembershipID != nil {
+		recipientIDs = append(recipientIDs, *taskEntity.AssignedMembershipID)
+	}
+	if err := notificationrepo.CreateForMemberships(
+		ctx,
+		tx,
+		tenantID,
+		actorUserID,
+		notificationmodel.EventTypeTASK_STATUS_CHANGED,
+		fmt.Sprintf("Task %q status changed from %s to %s.", taskEntity.Title, expectedStatus, nextStatus),
+		&taskEntity.ID,
+		nil,
+		recipientIDs...,
+	); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit task status update: %w", err)

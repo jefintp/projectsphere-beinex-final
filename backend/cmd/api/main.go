@@ -35,6 +35,10 @@ import (
 	dashboardService "projectsphere/backend/internal/dashboard/service"
 	"projectsphere/backend/internal/database"
 	"projectsphere/backend/internal/health"
+	notificationHandler "projectsphere/backend/internal/notifications/handler"
+	notificationRepository "projectsphere/backend/internal/notifications/repository"
+	notificationRoutes "projectsphere/backend/internal/notifications/routes"
+	notificationService "projectsphere/backend/internal/notifications/service"
 	"projectsphere/backend/internal/openapi"
 	organizationHandler "projectsphere/backend/internal/organization/handler"
 	organizationRepository "projectsphere/backend/internal/organization/repository"
@@ -118,6 +122,8 @@ func run() (runErr error) {
 	commentAPIHandler := commentHandler.New(commentAPIService)
 	dashboardAPIService := dashboardService.New(dashboardRepository.New(db.Client), projectAuthorizer)
 	dashboardAPIHandler := dashboardHandler.New(dashboardAPIService)
+	notificationAPIService := notificationService.New(notificationRepository.New(db.Client))
+	notificationAPIHandler := notificationHandler.New(notificationAPIService)
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -131,6 +137,7 @@ func run() (runErr error) {
 	commentRoutes.Register(router, commentAPIHandler, authService, projectAuthorizer)
 	attachmentRoutes.Register(router, attachmentAPIHandler, authService, projectAuthorizer)
 	dashboardRoutes.Register(router, dashboardAPIHandler, authService)
+	notificationRoutes.Register(router, notificationAPIHandler, authService)
 
 	address := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
 	if address == "" {

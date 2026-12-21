@@ -1,0 +1,65 @@
+<div class="notification-control">
+  <button
+    class="notification-trigger"
+    type="button"
+    [attr.aria-expanded]="isOpen()"
+    aria-controls="notification-panel"
+    [attr.aria-label]="'Notifications, ' + unreadCount() + ' unread'"
+    (click)="toggle()"
+  >
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <path
+        d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="1.8"
+      />
+    </svg>
+    @if (unreadCount() > 0) {
+      <span class="notification-badge">{{ unreadCount() > 99 ? '99+' : unreadCount() }}</span>
+    }
+  </button>
+  @if (isOpen()) {
+    <section id="notification-panel" class="notification-panel" aria-label="Recent notifications">
+      <header class="notification-panel-heading">
+        <div>
+          <h2>Notifications</h2>
+          <span>{{ unreadCount() }} unread</span>
+        </div>
+        <button
+          class="notification-mark-all"
+          type="button"
+          [disabled]="unreadCount() === 0 || markingAll()"
+          (click)="markAllRead()"
+        >
+          {{ markingAll() ? 'Updating...' : 'Mark all read' }}
+        </button>
+      </header>
+      @if (error()) {
+        <p class="notification-panel-error" role="alert">{{ error() }}</p>
+      }
+      @if (loading() && notifications().length === 0) {
+        <p class="notification-panel-state" aria-live="polite">Loading notifications...</p>
+      } @else if (notifications().length === 0) {
+        <p class="notification-panel-state">You're all caught up.</p>
+      } @else {
+        <div class="notification-panel-list" aria-live="polite">
+          @for (notification of notifications(); track notification.id) {
+            <a
+              class="notification-panel-item"
+              [class.notification-panel-item-unread]="!notification.is_read"
+              [href]="notificationUrl(notification)"
+              (click)="openNotification($event, notification)"
+            >
+              <span class="notification-panel-type">{{ eventLabel(notification.event_type) }}</span>
+              <span>{{ notification.message }}</span>
+              <time [attr.datetime]="notification.created_at">{{ notification.created_at | date: 'short' }}</time>
+            </a>
+          }
+        </div>
+      }
+      <a class="notification-panel-all" routerLink="/notifications" (click)="close()">View all notifications</a>
+    </section>
+  }
+</div>

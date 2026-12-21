@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/notification"
+	"projectsphere/backend/ent/project"
+	"projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/tenant"
 	"strings"
 	"time"
@@ -32,6 +34,12 @@ type Notification struct {
 	Message string `json:"message,omitempty"`
 	// IsRead holds the value of the "is_read" field.
 	IsRead bool `json:"is_read,omitempty"`
+	// EventType holds the value of the "event_type" field.
+	EventType notification.EventType `json:"event_type,omitempty"`
+	// TaskID holds the value of the "task_id" field.
+	TaskID *uuid.UUID `json:"task_id,omitempty"`
+	// ProjectID holds the value of the "project_id" field.
+	ProjectID *uuid.UUID `json:"project_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the NotificationQuery when eager-loading is set.
 	Edges        NotificationEdges `json:"edges"`
@@ -44,9 +52,13 @@ type NotificationEdges struct {
 	Tenant *Tenant `json:"tenant,omitempty"`
 	// Recipient holds the value of the recipient edge.
 	Recipient *Membership `json:"recipient,omitempty"`
+	// Task holds the value of the task edge.
+	Task *Task `json:"task,omitempty"`
+	// Project holds the value of the project edge.
+	Project *Project `json:"project,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [4]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -71,14 +83,38 @@ func (e NotificationEdges) RecipientOrErr() (*Membership, error) {
 	return nil, &NotLoadedError{edge: "recipient"}
 }
 
+// TaskOrErr returns the Task value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e NotificationEdges) TaskOrErr() (*Task, error) {
+	if e.Task != nil {
+		return e.Task, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: task.Label}
+	}
+	return nil, &NotLoadedError{edge: "task"}
+}
+
+// ProjectOrErr returns the Project value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e NotificationEdges) ProjectOrErr() (*Project, error) {
+	if e.Project != nil {
+		return e.Project, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: project.Label}
+	}
+	return nil, &NotLoadedError{edge: "project"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Notification) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case notification.FieldTaskID, notification.FieldProjectID:
+			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		case notification.FieldIsRead:
 			values[i] = new(sql.NullBool)
-		case notification.FieldMessage:
+		case notification.FieldMessage, notification.FieldEventType:
 			values[i] = new(sql.NullString)
 		case notification.FieldCreatedAt, notification.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -141,6 +177,26 @@ func (_m *Notification) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.IsRead = value.Bool
 			}
+		case notification.FieldEventType:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field event_type", values[i])
+			} else if value.Valid {
+				_m.EventType = notification.EventType(value.String)
+			}
+		case notification.FieldTaskID:
+			if value, ok := values[i].(*sql.NullScanner); !ok {
+				return fmt.Errorf("unexpected type %T for field task_id", values[i])
+			} else if value.Valid {
+				_m.TaskID = new(uuid.UUID)
+				*_m.TaskID = *value.S.(*uuid.UUID)
+			}
+		case notification.FieldProjectID:
+			if value, ok := values[i].(*sql.NullScanner); !ok {
+				return fmt.Errorf("unexpected type %T for field project_id", values[i])
+			} else if value.Valid {
+				_m.ProjectID = new(uuid.UUID)
+				*_m.ProjectID = *value.S.(*uuid.UUID)
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -162,6 +218,16 @@ func (_m *Notification) QueryTenant() *TenantQuery {
 // QueryRecipient queries the "recipient" edge of the Notification entity.
 func (_m *Notification) QueryRecipient() *MembershipQuery {
 	return NewNotificationClient(_m.config).QueryRecipient(_m)
+}
+
+// QueryTask queries the "task" edge of the Notification entity.
+func (_m *Notification) QueryTask() *TaskQuery {
+	return NewNotificationClient(_m.config).QueryTask(_m)
+}
+
+// QueryProject queries the "project" edge of the Notification entity.
+func (_m *Notification) QueryProject() *ProjectQuery {
+	return NewNotificationClient(_m.config).QueryProject(_m)
 }
 
 // Update returns a builder for updating this Notification.
@@ -204,6 +270,19 @@ func (_m *Notification) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("is_read=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsRead))
+	builder.WriteString(", ")
+	builder.WriteString("event_type=")
+	builder.WriteString(fmt.Sprintf("%v", _m.EventType))
+	builder.WriteString(", ")
+	if v := _m.TaskID; v != nil {
+		builder.WriteString("task_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.ProjectID; v != nil {
+		builder.WriteString("project_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

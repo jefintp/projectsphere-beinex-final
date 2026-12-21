@@ -4576,11 +4576,16 @@ type NotificationMutation struct {
 	updated_at       *time.Time
 	message          *string
 	is_read          *bool
+	event_type       *notification.EventType
 	clearedFields    map[string]struct{}
 	tenant           *uuid.UUID
 	clearedtenant    bool
 	recipient        *uuid.UUID
 	clearedrecipient bool
+	task             *uuid.UUID
+	clearedtask      bool
+	project          *uuid.UUID
+	clearedproject   bool
 	done             bool
 	oldValue         func(context.Context) (*Notification, error)
 	predicates       []predicate.Notification
@@ -4906,6 +4911,140 @@ func (m *NotificationMutation) ResetIsRead() {
 	m.is_read = nil
 }
 
+// SetEventType sets the "event_type" field.
+func (m *NotificationMutation) SetEventType(nt notification.EventType) {
+	m.event_type = &nt
+}
+
+// EventType returns the value of the "event_type" field in the mutation.
+func (m *NotificationMutation) EventType() (r notification.EventType, exists bool) {
+	v := m.event_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEventType returns the old "event_type" field's value of the Notification entity.
+// If the Notification object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationMutation) OldEventType(ctx context.Context) (v notification.EventType, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEventType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEventType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEventType: %w", err)
+	}
+	return oldValue.EventType, nil
+}
+
+// ResetEventType resets all changes to the "event_type" field.
+func (m *NotificationMutation) ResetEventType() {
+	m.event_type = nil
+}
+
+// SetTaskID sets the "task_id" field.
+func (m *NotificationMutation) SetTaskID(u uuid.UUID) {
+	m.task = &u
+}
+
+// TaskID returns the value of the "task_id" field in the mutation.
+func (m *NotificationMutation) TaskID() (r uuid.UUID, exists bool) {
+	v := m.task
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTaskID returns the old "task_id" field's value of the Notification entity.
+// If the Notification object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationMutation) OldTaskID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTaskID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTaskID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTaskID: %w", err)
+	}
+	return oldValue.TaskID, nil
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (m *NotificationMutation) ClearTaskID() {
+	m.task = nil
+	m.clearedFields[notification.FieldTaskID] = struct{}{}
+}
+
+// TaskIDCleared returns if the "task_id" field was cleared in this mutation.
+func (m *NotificationMutation) TaskIDCleared() bool {
+	_, ok := m.clearedFields[notification.FieldTaskID]
+	return ok
+}
+
+// ResetTaskID resets all changes to the "task_id" field.
+func (m *NotificationMutation) ResetTaskID() {
+	m.task = nil
+	delete(m.clearedFields, notification.FieldTaskID)
+}
+
+// SetProjectID sets the "project_id" field.
+func (m *NotificationMutation) SetProjectID(u uuid.UUID) {
+	m.project = &u
+}
+
+// ProjectID returns the value of the "project_id" field in the mutation.
+func (m *NotificationMutation) ProjectID() (r uuid.UUID, exists bool) {
+	v := m.project
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProjectID returns the old "project_id" field's value of the Notification entity.
+// If the Notification object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationMutation) OldProjectID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProjectID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProjectID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProjectID: %w", err)
+	}
+	return oldValue.ProjectID, nil
+}
+
+// ClearProjectID clears the value of the "project_id" field.
+func (m *NotificationMutation) ClearProjectID() {
+	m.project = nil
+	m.clearedFields[notification.FieldProjectID] = struct{}{}
+}
+
+// ProjectIDCleared returns if the "project_id" field was cleared in this mutation.
+func (m *NotificationMutation) ProjectIDCleared() bool {
+	_, ok := m.clearedFields[notification.FieldProjectID]
+	return ok
+}
+
+// ResetProjectID resets all changes to the "project_id" field.
+func (m *NotificationMutation) ResetProjectID() {
+	m.project = nil
+	delete(m.clearedFields, notification.FieldProjectID)
+}
+
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (m *NotificationMutation) ClearTenant() {
 	m.clearedtenant = true
@@ -4973,6 +5112,60 @@ func (m *NotificationMutation) ResetRecipient() {
 	m.clearedrecipient = false
 }
 
+// ClearTask clears the "task" edge to the Task entity.
+func (m *NotificationMutation) ClearTask() {
+	m.clearedtask = true
+	m.clearedFields[notification.FieldTaskID] = struct{}{}
+}
+
+// TaskCleared reports if the "task" edge to the Task entity was cleared.
+func (m *NotificationMutation) TaskCleared() bool {
+	return m.TaskIDCleared() || m.clearedtask
+}
+
+// TaskIDs returns the "task" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TaskID instead. It exists only for internal usage by the builders.
+func (m *NotificationMutation) TaskIDs() (ids []uuid.UUID) {
+	if id := m.task; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTask resets all changes to the "task" edge.
+func (m *NotificationMutation) ResetTask() {
+	m.task = nil
+	m.clearedtask = false
+}
+
+// ClearProject clears the "project" edge to the Project entity.
+func (m *NotificationMutation) ClearProject() {
+	m.clearedproject = true
+	m.clearedFields[notification.FieldProjectID] = struct{}{}
+}
+
+// ProjectCleared reports if the "project" edge to the Project entity was cleared.
+func (m *NotificationMutation) ProjectCleared() bool {
+	return m.ProjectIDCleared() || m.clearedproject
+}
+
+// ProjectIDs returns the "project" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ProjectID instead. It exists only for internal usage by the builders.
+func (m *NotificationMutation) ProjectIDs() (ids []uuid.UUID) {
+	if id := m.project; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetProject resets all changes to the "project" edge.
+func (m *NotificationMutation) ResetProject() {
+	m.project = nil
+	m.clearedproject = false
+}
+
 // Where appends a list predicates to the NotificationMutation builder.
 func (m *NotificationMutation) Where(ps ...predicate.Notification) {
 	m.predicates = append(m.predicates, ps...)
@@ -5007,7 +5200,7 @@ func (m *NotificationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *NotificationMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 9)
 	if m.tenant != nil {
 		fields = append(fields, notification.FieldTenantID)
 	}
@@ -5025,6 +5218,15 @@ func (m *NotificationMutation) Fields() []string {
 	}
 	if m.is_read != nil {
 		fields = append(fields, notification.FieldIsRead)
+	}
+	if m.event_type != nil {
+		fields = append(fields, notification.FieldEventType)
+	}
+	if m.task != nil {
+		fields = append(fields, notification.FieldTaskID)
+	}
+	if m.project != nil {
+		fields = append(fields, notification.FieldProjectID)
 	}
 	return fields
 }
@@ -5046,6 +5248,12 @@ func (m *NotificationMutation) Field(name string) (ent.Value, bool) {
 		return m.Message()
 	case notification.FieldIsRead:
 		return m.IsRead()
+	case notification.FieldEventType:
+		return m.EventType()
+	case notification.FieldTaskID:
+		return m.TaskID()
+	case notification.FieldProjectID:
+		return m.ProjectID()
 	}
 	return nil, false
 }
@@ -5067,6 +5275,12 @@ func (m *NotificationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldMessage(ctx)
 	case notification.FieldIsRead:
 		return m.OldIsRead(ctx)
+	case notification.FieldEventType:
+		return m.OldEventType(ctx)
+	case notification.FieldTaskID:
+		return m.OldTaskID(ctx)
+	case notification.FieldProjectID:
+		return m.OldProjectID(ctx)
 	}
 	return nil, fmt.Errorf("unknown Notification field %s", name)
 }
@@ -5118,6 +5332,27 @@ func (m *NotificationMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetIsRead(v)
 		return nil
+	case notification.FieldEventType:
+		v, ok := value.(notification.EventType)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEventType(v)
+		return nil
+	case notification.FieldTaskID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTaskID(v)
+		return nil
+	case notification.FieldProjectID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProjectID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Notification field %s", name)
 }
@@ -5147,7 +5382,14 @@ func (m *NotificationMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *NotificationMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(notification.FieldTaskID) {
+		fields = append(fields, notification.FieldTaskID)
+	}
+	if m.FieldCleared(notification.FieldProjectID) {
+		fields = append(fields, notification.FieldProjectID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -5160,6 +5402,14 @@ func (m *NotificationMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *NotificationMutation) ClearField(name string) error {
+	switch name {
+	case notification.FieldTaskID:
+		m.ClearTaskID()
+		return nil
+	case notification.FieldProjectID:
+		m.ClearProjectID()
+		return nil
+	}
 	return fmt.Errorf("unknown Notification nullable field %s", name)
 }
 
@@ -5185,18 +5435,33 @@ func (m *NotificationMutation) ResetField(name string) error {
 	case notification.FieldIsRead:
 		m.ResetIsRead()
 		return nil
+	case notification.FieldEventType:
+		m.ResetEventType()
+		return nil
+	case notification.FieldTaskID:
+		m.ResetTaskID()
+		return nil
+	case notification.FieldProjectID:
+		m.ResetProjectID()
+		return nil
 	}
 	return fmt.Errorf("unknown Notification field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *NotificationMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 4)
 	if m.tenant != nil {
 		edges = append(edges, notification.EdgeTenant)
 	}
 	if m.recipient != nil {
 		edges = append(edges, notification.EdgeRecipient)
+	}
+	if m.task != nil {
+		edges = append(edges, notification.EdgeTask)
+	}
+	if m.project != nil {
+		edges = append(edges, notification.EdgeProject)
 	}
 	return edges
 }
@@ -5213,13 +5478,21 @@ func (m *NotificationMutation) AddedIDs(name string) []ent.Value {
 		if id := m.recipient; id != nil {
 			return []ent.Value{*id}
 		}
+	case notification.EdgeTask:
+		if id := m.task; id != nil {
+			return []ent.Value{*id}
+		}
+	case notification.EdgeProject:
+		if id := m.project; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *NotificationMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 4)
 	return edges
 }
 
@@ -5231,12 +5504,18 @@ func (m *NotificationMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *NotificationMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 4)
 	if m.clearedtenant {
 		edges = append(edges, notification.EdgeTenant)
 	}
 	if m.clearedrecipient {
 		edges = append(edges, notification.EdgeRecipient)
+	}
+	if m.clearedtask {
+		edges = append(edges, notification.EdgeTask)
+	}
+	if m.clearedproject {
+		edges = append(edges, notification.EdgeProject)
 	}
 	return edges
 }
@@ -5249,6 +5528,10 @@ func (m *NotificationMutation) EdgeCleared(name string) bool {
 		return m.clearedtenant
 	case notification.EdgeRecipient:
 		return m.clearedrecipient
+	case notification.EdgeTask:
+		return m.clearedtask
+	case notification.EdgeProject:
+		return m.clearedproject
 	}
 	return false
 }
@@ -5263,6 +5546,12 @@ func (m *NotificationMutation) ClearEdge(name string) error {
 	case notification.EdgeRecipient:
 		m.ClearRecipient()
 		return nil
+	case notification.EdgeTask:
+		m.ClearTask()
+		return nil
+	case notification.EdgeProject:
+		m.ClearProject()
+		return nil
 	}
 	return fmt.Errorf("unknown Notification unique edge %s", name)
 }
@@ -5276,6 +5565,12 @@ func (m *NotificationMutation) ResetEdge(name string) error {
 		return nil
 	case notification.EdgeRecipient:
 		m.ResetRecipient()
+		return nil
+	case notification.EdgeTask:
+		m.ResetTask()
+		return nil
+	case notification.EdgeProject:
+		m.ResetProject()
 		return nil
 	}
 	return fmt.Errorf("unknown Notification edge %s", name)
@@ -5784,6 +6079,9 @@ type ProjectMutation struct {
 	tasks                  map[uuid.UUID]struct{}
 	removedtasks           map[uuid.UUID]struct{}
 	clearedtasks           bool
+	notifications          map[uuid.UUID]struct{}
+	removednotifications   map[uuid.UUID]struct{}
+	clearednotifications   bool
 	done                   bool
 	oldValue               func(context.Context) (*Project, error)
 	predicates             []predicate.Project
@@ -6444,6 +6742,60 @@ func (m *ProjectMutation) ResetTasks() {
 	m.removedtasks = nil
 }
 
+// AddNotificationIDs adds the "notifications" edge to the Notification entity by ids.
+func (m *ProjectMutation) AddNotificationIDs(ids ...uuid.UUID) {
+	if m.notifications == nil {
+		m.notifications = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.notifications[ids[i]] = struct{}{}
+	}
+}
+
+// ClearNotifications clears the "notifications" edge to the Notification entity.
+func (m *ProjectMutation) ClearNotifications() {
+	m.clearednotifications = true
+}
+
+// NotificationsCleared reports if the "notifications" edge to the Notification entity was cleared.
+func (m *ProjectMutation) NotificationsCleared() bool {
+	return m.clearednotifications
+}
+
+// RemoveNotificationIDs removes the "notifications" edge to the Notification entity by IDs.
+func (m *ProjectMutation) RemoveNotificationIDs(ids ...uuid.UUID) {
+	if m.removednotifications == nil {
+		m.removednotifications = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.notifications, ids[i])
+		m.removednotifications[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedNotifications returns the removed IDs of the "notifications" edge to the Notification entity.
+func (m *ProjectMutation) RemovedNotificationsIDs() (ids []uuid.UUID) {
+	for id := range m.removednotifications {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// NotificationsIDs returns the "notifications" edge IDs in the mutation.
+func (m *ProjectMutation) NotificationsIDs() (ids []uuid.UUID) {
+	for id := range m.notifications {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetNotifications resets all changes to the "notifications" edge.
+func (m *ProjectMutation) ResetNotifications() {
+	m.notifications = nil
+	m.clearednotifications = false
+	m.removednotifications = nil
+}
+
 // Where appends a list predicates to the ProjectMutation builder.
 func (m *ProjectMutation) Where(ps ...predicate.Project) {
 	m.predicates = append(m.predicates, ps...)
@@ -6740,7 +7092,7 @@ func (m *ProjectMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ProjectMutation) AddedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.tenant != nil {
 		edges = append(edges, project.EdgeTenant)
 	}
@@ -6752,6 +7104,9 @@ func (m *ProjectMutation) AddedEdges() []string {
 	}
 	if m.tasks != nil {
 		edges = append(edges, project.EdgeTasks)
+	}
+	if m.notifications != nil {
+		edges = append(edges, project.EdgeNotifications)
 	}
 	return edges
 }
@@ -6780,18 +7135,27 @@ func (m *ProjectMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case project.EdgeNotifications:
+		ids := make([]ent.Value, 0, len(m.notifications))
+		for id := range m.notifications {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ProjectMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.removedproject_members != nil {
 		edges = append(edges, project.EdgeProjectMembers)
 	}
 	if m.removedtasks != nil {
 		edges = append(edges, project.EdgeTasks)
+	}
+	if m.removednotifications != nil {
+		edges = append(edges, project.EdgeNotifications)
 	}
 	return edges
 }
@@ -6812,13 +7176,19 @@ func (m *ProjectMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case project.EdgeNotifications:
+		ids := make([]ent.Value, 0, len(m.removednotifications))
+		for id := range m.removednotifications {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ProjectMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.clearedtenant {
 		edges = append(edges, project.EdgeTenant)
 	}
@@ -6830,6 +7200,9 @@ func (m *ProjectMutation) ClearedEdges() []string {
 	}
 	if m.clearedtasks {
 		edges = append(edges, project.EdgeTasks)
+	}
+	if m.clearednotifications {
+		edges = append(edges, project.EdgeNotifications)
 	}
 	return edges
 }
@@ -6846,6 +7219,8 @@ func (m *ProjectMutation) EdgeCleared(name string) bool {
 		return m.clearedproject_members
 	case project.EdgeTasks:
 		return m.clearedtasks
+	case project.EdgeNotifications:
+		return m.clearednotifications
 	}
 	return false
 }
@@ -6879,6 +7254,9 @@ func (m *ProjectMutation) ResetEdge(name string) error {
 		return nil
 	case project.EdgeTasks:
 		m.ResetTasks()
+		return nil
+	case project.EdgeNotifications:
+		m.ResetNotifications()
 		return nil
 	}
 	return fmt.Errorf("unknown Project edge %s", name)
@@ -9153,34 +9531,37 @@ func (m *RolePermissionMutation) ResetEdge(name string) error {
 // TaskMutation represents an operation that mutates the Task nodes in the graph.
 type TaskMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *uuid.UUID
-	created_at         *time.Time
-	updated_at         *time.Time
-	title              *string
-	description        *string
-	status             *task.Status
-	priority           *task.Priority
-	due_date           *time.Time
-	clearedFields      map[string]struct{}
-	tenant             *uuid.UUID
-	clearedtenant      bool
-	project            *uuid.UUID
-	clearedproject     bool
-	assignee           *uuid.UUID
-	clearedassignee    bool
-	created_by         *uuid.UUID
-	clearedcreated_by  bool
-	comments           map[uuid.UUID]struct{}
-	removedcomments    map[uuid.UUID]struct{}
-	clearedcomments    bool
-	attachments        map[uuid.UUID]struct{}
-	removedattachments map[uuid.UUID]struct{}
-	clearedattachments bool
-	done               bool
-	oldValue           func(context.Context) (*Task, error)
-	predicates         []predicate.Task
+	op                   Op
+	typ                  string
+	id                   *uuid.UUID
+	created_at           *time.Time
+	updated_at           *time.Time
+	title                *string
+	description          *string
+	status               *task.Status
+	priority             *task.Priority
+	due_date             *time.Time
+	clearedFields        map[string]struct{}
+	tenant               *uuid.UUID
+	clearedtenant        bool
+	project              *uuid.UUID
+	clearedproject       bool
+	assignee             *uuid.UUID
+	clearedassignee      bool
+	created_by           *uuid.UUID
+	clearedcreated_by    bool
+	comments             map[uuid.UUID]struct{}
+	removedcomments      map[uuid.UUID]struct{}
+	clearedcomments      bool
+	attachments          map[uuid.UUID]struct{}
+	removedattachments   map[uuid.UUID]struct{}
+	clearedattachments   bool
+	notifications        map[uuid.UUID]struct{}
+	removednotifications map[uuid.UUID]struct{}
+	clearednotifications bool
+	done                 bool
+	oldValue             func(context.Context) (*Task, error)
+	predicates           []predicate.Task
 }
 
 var _ ent.Mutation = (*TaskMutation)(nil)
@@ -9977,6 +10358,60 @@ func (m *TaskMutation) ResetAttachments() {
 	m.removedattachments = nil
 }
 
+// AddNotificationIDs adds the "notifications" edge to the Notification entity by ids.
+func (m *TaskMutation) AddNotificationIDs(ids ...uuid.UUID) {
+	if m.notifications == nil {
+		m.notifications = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.notifications[ids[i]] = struct{}{}
+	}
+}
+
+// ClearNotifications clears the "notifications" edge to the Notification entity.
+func (m *TaskMutation) ClearNotifications() {
+	m.clearednotifications = true
+}
+
+// NotificationsCleared reports if the "notifications" edge to the Notification entity was cleared.
+func (m *TaskMutation) NotificationsCleared() bool {
+	return m.clearednotifications
+}
+
+// RemoveNotificationIDs removes the "notifications" edge to the Notification entity by IDs.
+func (m *TaskMutation) RemoveNotificationIDs(ids ...uuid.UUID) {
+	if m.removednotifications == nil {
+		m.removednotifications = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.notifications, ids[i])
+		m.removednotifications[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedNotifications returns the removed IDs of the "notifications" edge to the Notification entity.
+func (m *TaskMutation) RemovedNotificationsIDs() (ids []uuid.UUID) {
+	for id := range m.removednotifications {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// NotificationsIDs returns the "notifications" edge IDs in the mutation.
+func (m *TaskMutation) NotificationsIDs() (ids []uuid.UUID) {
+	for id := range m.notifications {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetNotifications resets all changes to the "notifications" edge.
+func (m *TaskMutation) ResetNotifications() {
+	m.notifications = nil
+	m.clearednotifications = false
+	m.removednotifications = nil
+}
+
 // Where appends a list predicates to the TaskMutation builder.
 func (m *TaskMutation) Where(ps ...predicate.Task) {
 	m.predicates = append(m.predicates, ps...)
@@ -10307,7 +10742,7 @@ func (m *TaskMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *TaskMutation) AddedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 7)
 	if m.tenant != nil {
 		edges = append(edges, task.EdgeTenant)
 	}
@@ -10325,6 +10760,9 @@ func (m *TaskMutation) AddedEdges() []string {
 	}
 	if m.attachments != nil {
 		edges = append(edges, task.EdgeAttachments)
+	}
+	if m.notifications != nil {
+		edges = append(edges, task.EdgeNotifications)
 	}
 	return edges
 }
@@ -10361,18 +10799,27 @@ func (m *TaskMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case task.EdgeNotifications:
+		ids := make([]ent.Value, 0, len(m.notifications))
+		for id := range m.notifications {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *TaskMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 7)
 	if m.removedcomments != nil {
 		edges = append(edges, task.EdgeComments)
 	}
 	if m.removedattachments != nil {
 		edges = append(edges, task.EdgeAttachments)
+	}
+	if m.removednotifications != nil {
+		edges = append(edges, task.EdgeNotifications)
 	}
 	return edges
 }
@@ -10393,13 +10840,19 @@ func (m *TaskMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case task.EdgeNotifications:
+		ids := make([]ent.Value, 0, len(m.removednotifications))
+		for id := range m.removednotifications {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *TaskMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 7)
 	if m.clearedtenant {
 		edges = append(edges, task.EdgeTenant)
 	}
@@ -10417,6 +10870,9 @@ func (m *TaskMutation) ClearedEdges() []string {
 	}
 	if m.clearedattachments {
 		edges = append(edges, task.EdgeAttachments)
+	}
+	if m.clearednotifications {
+		edges = append(edges, task.EdgeNotifications)
 	}
 	return edges
 }
@@ -10437,6 +10893,8 @@ func (m *TaskMutation) EdgeCleared(name string) bool {
 		return m.clearedcomments
 	case task.EdgeAttachments:
 		return m.clearedattachments
+	case task.EdgeNotifications:
+		return m.clearednotifications
 	}
 	return false
 }
@@ -10482,6 +10940,9 @@ func (m *TaskMutation) ResetEdge(name string) error {
 		return nil
 	case task.EdgeAttachments:
 		m.ResetAttachments()
+		return nil
+	case task.EdgeNotifications:
+		m.ResetNotifications()
 		return nil
 	}
 	return fmt.Errorf("unknown Task edge %s", name)

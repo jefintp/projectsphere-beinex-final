@@ -264,7 +264,10 @@ var (
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "message", Type: field.TypeString},
 		{Name: "is_read", Type: field.TypeBool, Default: false},
+		{Name: "event_type", Type: field.TypeEnum, Enums: []string{"SYSTEM", "TASK_ASSIGNED", "TASK_REASSIGNED", "TASK_STATUS_CHANGED", "TASK_COMMENTED", "PROJECT_MEMBER_ADDED"}, Default: "SYSTEM"},
 		{Name: "recipient_membership_id", Type: field.TypeUUID},
+		{Name: "project_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "task_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "tenant_id", Type: field.TypeUUID},
 	}
 	// NotificationsTable holds the schema information for the "notifications" table.
@@ -275,13 +278,25 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "notifications_memberships_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[5]},
+				Columns:    []*schema.Column{NotificationsColumns[6]},
 				RefColumns: []*schema.Column{MembershipsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
+				Symbol:     "notifications_projects_notifications",
+				Columns:    []*schema.Column{NotificationsColumns[7]},
+				RefColumns: []*schema.Column{ProjectsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "notifications_tasks_notifications",
+				Columns:    []*schema.Column{NotificationsColumns[8]},
+				RefColumns: []*schema.Column{TasksColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
 				Symbol:     "notifications_tenants_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[6]},
+				Columns:    []*schema.Column{NotificationsColumns[9]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -290,7 +305,7 @@ var (
 			{
 				Name:    "notification_tenant_id_recipient_membership_id_is_read_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[6], NotificationsColumns[5], NotificationsColumns[4], NotificationsColumns[1]},
+				Columns: []*schema.Column{NotificationsColumns[9], NotificationsColumns[6], NotificationsColumns[4], NotificationsColumns[1]},
 			},
 		},
 	}
@@ -673,7 +688,9 @@ func init() {
 	MembershipsTable.ForeignKeys[1].RefTable = TenantsTable
 	MembershipsTable.ForeignKeys[2].RefTable = UsersTable
 	NotificationsTable.ForeignKeys[0].RefTable = MembershipsTable
-	NotificationsTable.ForeignKeys[1].RefTable = TenantsTable
+	NotificationsTable.ForeignKeys[1].RefTable = ProjectsTable
+	NotificationsTable.ForeignKeys[2].RefTable = TasksTable
+	NotificationsTable.ForeignKeys[3].RefTable = TenantsTable
 	ProjectsTable.ForeignKeys[0].RefTable = MembershipsTable
 	ProjectsTable.ForeignKeys[1].RefTable = TenantsTable
 	ProjectMembersTable.ForeignKeys[0].RefTable = MembershipsTable

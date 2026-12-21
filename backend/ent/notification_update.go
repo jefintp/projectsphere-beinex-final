@@ -9,6 +9,8 @@ import (
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/notification"
 	"projectsphere/backend/ent/predicate"
+	"projectsphere/backend/ent/project"
+	"projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/tenant"
 	"time"
 
@@ -93,6 +95,60 @@ func (_u *NotificationUpdate) SetNillableIsRead(v *bool) *NotificationUpdate {
 	return _u
 }
 
+// SetEventType sets the "event_type" field.
+func (_u *NotificationUpdate) SetEventType(v notification.EventType) *NotificationUpdate {
+	_u.mutation.SetEventType(v)
+	return _u
+}
+
+// SetNillableEventType sets the "event_type" field if the given value is not nil.
+func (_u *NotificationUpdate) SetNillableEventType(v *notification.EventType) *NotificationUpdate {
+	if v != nil {
+		_u.SetEventType(*v)
+	}
+	return _u
+}
+
+// SetTaskID sets the "task_id" field.
+func (_u *NotificationUpdate) SetTaskID(v uuid.UUID) *NotificationUpdate {
+	_u.mutation.SetTaskID(v)
+	return _u
+}
+
+// SetNillableTaskID sets the "task_id" field if the given value is not nil.
+func (_u *NotificationUpdate) SetNillableTaskID(v *uuid.UUID) *NotificationUpdate {
+	if v != nil {
+		_u.SetTaskID(*v)
+	}
+	return _u
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (_u *NotificationUpdate) ClearTaskID() *NotificationUpdate {
+	_u.mutation.ClearTaskID()
+	return _u
+}
+
+// SetProjectID sets the "project_id" field.
+func (_u *NotificationUpdate) SetProjectID(v uuid.UUID) *NotificationUpdate {
+	_u.mutation.SetProjectID(v)
+	return _u
+}
+
+// SetNillableProjectID sets the "project_id" field if the given value is not nil.
+func (_u *NotificationUpdate) SetNillableProjectID(v *uuid.UUID) *NotificationUpdate {
+	if v != nil {
+		_u.SetProjectID(*v)
+	}
+	return _u
+}
+
+// ClearProjectID clears the value of the "project_id" field.
+func (_u *NotificationUpdate) ClearProjectID() *NotificationUpdate {
+	_u.mutation.ClearProjectID()
+	return _u
+}
+
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_u *NotificationUpdate) SetTenant(v *Tenant) *NotificationUpdate {
 	return _u.SetTenantID(v.ID)
@@ -109,6 +165,16 @@ func (_u *NotificationUpdate) SetRecipient(v *Membership) *NotificationUpdate {
 	return _u.SetRecipientID(v.ID)
 }
 
+// SetTask sets the "task" edge to the Task entity.
+func (_u *NotificationUpdate) SetTask(v *Task) *NotificationUpdate {
+	return _u.SetTaskID(v.ID)
+}
+
+// SetProject sets the "project" edge to the Project entity.
+func (_u *NotificationUpdate) SetProject(v *Project) *NotificationUpdate {
+	return _u.SetProjectID(v.ID)
+}
+
 // Mutation returns the NotificationMutation object of the builder.
 func (_u *NotificationUpdate) Mutation() *NotificationMutation {
 	return _u.mutation
@@ -123,6 +189,18 @@ func (_u *NotificationUpdate) ClearTenant() *NotificationUpdate {
 // ClearRecipient clears the "recipient" edge to the Membership entity.
 func (_u *NotificationUpdate) ClearRecipient() *NotificationUpdate {
 	_u.mutation.ClearRecipient()
+	return _u
+}
+
+// ClearTask clears the "task" edge to the Task entity.
+func (_u *NotificationUpdate) ClearTask() *NotificationUpdate {
+	_u.mutation.ClearTask()
+	return _u
+}
+
+// ClearProject clears the "project" edge to the Project entity.
+func (_u *NotificationUpdate) ClearProject() *NotificationUpdate {
+	_u.mutation.ClearProject()
 	return _u
 }
 
@@ -169,6 +247,11 @@ func (_u *NotificationUpdate) check() error {
 			return &ValidationError{Name: "message", err: fmt.Errorf(`ent: validator failed for field "Notification.message": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.EventType(); ok {
+		if err := notification.EventTypeValidator(v); err != nil {
+			return &ValidationError{Name: "event_type", err: fmt.Errorf(`ent: validator failed for field "Notification.event_type": %w`, err)}
+		}
+	}
 	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Notification.tenant"`)
 	}
@@ -198,6 +281,9 @@ func (_u *NotificationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.IsRead(); ok {
 		_spec.SetField(notification.FieldIsRead, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.EventType(); ok {
+		_spec.SetField(notification.FieldEventType, field.TypeEnum, value)
 	}
 	if _u.mutation.TenantCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -250,6 +336,64 @@ func (_u *NotificationUpdate) sqlSave(ctx context.Context) (_node int, err error
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TaskCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.TaskTable,
+			Columns: []string{notification.TaskColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TaskIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.TaskTable,
+			Columns: []string{notification.TaskColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ProjectCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.ProjectTable,
+			Columns: []string{notification.ProjectColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ProjectIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.ProjectTable,
+			Columns: []string{notification.ProjectColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -339,6 +483,60 @@ func (_u *NotificationUpdateOne) SetNillableIsRead(v *bool) *NotificationUpdateO
 	return _u
 }
 
+// SetEventType sets the "event_type" field.
+func (_u *NotificationUpdateOne) SetEventType(v notification.EventType) *NotificationUpdateOne {
+	_u.mutation.SetEventType(v)
+	return _u
+}
+
+// SetNillableEventType sets the "event_type" field if the given value is not nil.
+func (_u *NotificationUpdateOne) SetNillableEventType(v *notification.EventType) *NotificationUpdateOne {
+	if v != nil {
+		_u.SetEventType(*v)
+	}
+	return _u
+}
+
+// SetTaskID sets the "task_id" field.
+func (_u *NotificationUpdateOne) SetTaskID(v uuid.UUID) *NotificationUpdateOne {
+	_u.mutation.SetTaskID(v)
+	return _u
+}
+
+// SetNillableTaskID sets the "task_id" field if the given value is not nil.
+func (_u *NotificationUpdateOne) SetNillableTaskID(v *uuid.UUID) *NotificationUpdateOne {
+	if v != nil {
+		_u.SetTaskID(*v)
+	}
+	return _u
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (_u *NotificationUpdateOne) ClearTaskID() *NotificationUpdateOne {
+	_u.mutation.ClearTaskID()
+	return _u
+}
+
+// SetProjectID sets the "project_id" field.
+func (_u *NotificationUpdateOne) SetProjectID(v uuid.UUID) *NotificationUpdateOne {
+	_u.mutation.SetProjectID(v)
+	return _u
+}
+
+// SetNillableProjectID sets the "project_id" field if the given value is not nil.
+func (_u *NotificationUpdateOne) SetNillableProjectID(v *uuid.UUID) *NotificationUpdateOne {
+	if v != nil {
+		_u.SetProjectID(*v)
+	}
+	return _u
+}
+
+// ClearProjectID clears the value of the "project_id" field.
+func (_u *NotificationUpdateOne) ClearProjectID() *NotificationUpdateOne {
+	_u.mutation.ClearProjectID()
+	return _u
+}
+
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_u *NotificationUpdateOne) SetTenant(v *Tenant) *NotificationUpdateOne {
 	return _u.SetTenantID(v.ID)
@@ -355,6 +553,16 @@ func (_u *NotificationUpdateOne) SetRecipient(v *Membership) *NotificationUpdate
 	return _u.SetRecipientID(v.ID)
 }
 
+// SetTask sets the "task" edge to the Task entity.
+func (_u *NotificationUpdateOne) SetTask(v *Task) *NotificationUpdateOne {
+	return _u.SetTaskID(v.ID)
+}
+
+// SetProject sets the "project" edge to the Project entity.
+func (_u *NotificationUpdateOne) SetProject(v *Project) *NotificationUpdateOne {
+	return _u.SetProjectID(v.ID)
+}
+
 // Mutation returns the NotificationMutation object of the builder.
 func (_u *NotificationUpdateOne) Mutation() *NotificationMutation {
 	return _u.mutation
@@ -369,6 +577,18 @@ func (_u *NotificationUpdateOne) ClearTenant() *NotificationUpdateOne {
 // ClearRecipient clears the "recipient" edge to the Membership entity.
 func (_u *NotificationUpdateOne) ClearRecipient() *NotificationUpdateOne {
 	_u.mutation.ClearRecipient()
+	return _u
+}
+
+// ClearTask clears the "task" edge to the Task entity.
+func (_u *NotificationUpdateOne) ClearTask() *NotificationUpdateOne {
+	_u.mutation.ClearTask()
+	return _u
+}
+
+// ClearProject clears the "project" edge to the Project entity.
+func (_u *NotificationUpdateOne) ClearProject() *NotificationUpdateOne {
+	_u.mutation.ClearProject()
 	return _u
 }
 
@@ -428,6 +648,11 @@ func (_u *NotificationUpdateOne) check() error {
 			return &ValidationError{Name: "message", err: fmt.Errorf(`ent: validator failed for field "Notification.message": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.EventType(); ok {
+		if err := notification.EventTypeValidator(v); err != nil {
+			return &ValidationError{Name: "event_type", err: fmt.Errorf(`ent: validator failed for field "Notification.event_type": %w`, err)}
+		}
+	}
 	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Notification.tenant"`)
 	}
@@ -474,6 +699,9 @@ func (_u *NotificationUpdateOne) sqlSave(ctx context.Context) (_node *Notificati
 	}
 	if value, ok := _u.mutation.IsRead(); ok {
 		_spec.SetField(notification.FieldIsRead, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.EventType(); ok {
+		_spec.SetField(notification.FieldEventType, field.TypeEnum, value)
 	}
 	if _u.mutation.TenantCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -526,6 +754,64 @@ func (_u *NotificationUpdateOne) sqlSave(ctx context.Context) (_node *Notificati
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TaskCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.TaskTable,
+			Columns: []string{notification.TaskColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TaskIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.TaskTable,
+			Columns: []string{notification.TaskColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ProjectCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.ProjectTable,
+			Columns: []string{notification.ProjectColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ProjectIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.ProjectTable,
+			Columns: []string{notification.ProjectColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

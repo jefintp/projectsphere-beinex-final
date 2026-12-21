@@ -5,6 +5,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthService } from '../../core/auth/auth.service';
 import { AuthProfileService } from '../../core/auth/auth-profile.service';
 import type { UserRole } from '../../core/auth/auth.models';
+import { NotificationBellComponent } from '../../features/notifications/components/notification-bell/notification-bell.component';
 import { ButtonComponent } from '../../shared/components/atoms/button/button.component';
 import { getApiErrorMessage } from '../../shared/utils/api-error-message';
 
@@ -30,12 +31,16 @@ const navigation: readonly NavigationItem[] = [
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [ButtonComponent, NotificationBellComponent, RouterLink, RouterLinkActive, RouterOutlet],
   selector: 'app-dashboard-layout',
   styleUrl: './dashboard-layout.component.scss',
   templateUrl: './dashboard-layout.component.html',
 })
 export class DashboardLayoutComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly profileService = inject(AuthProfileService);
+
   protected readonly auth = inject(AuthService);
   protected readonly navigationOpen = signal(false);
   protected readonly profileError = signal<string | null>(null);
@@ -44,10 +49,10 @@ export class DashboardLayoutComponent {
     return role ? navigation.filter((item) => item.roles.includes(role)) : [];
   });
   protected readonly roleLabel = computed(() => this.auth.currentUser()?.role.replaceAll('_', ' ').toLowerCase() ?? '');
-
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly router = inject(Router);
-  private readonly profileService = inject(AuthProfileService);
+  protected readonly hasTenantNotifications = computed(() => {
+    const role = this.auth.currentUser()?.role;
+    return role !== undefined && role !== 'SUPER_ADMIN';
+  });
 
   constructor() {
     this.profileService
