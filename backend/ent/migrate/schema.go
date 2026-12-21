@@ -117,6 +117,40 @@ var (
 			},
 		},
 	}
+	// AuthSessionsColumns holds the columns for the "auth_sessions" table.
+	AuthSessionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "expires_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "user_id", Type: field.TypeUUID},
+	}
+	// AuthSessionsTable holds the schema information for the "auth_sessions" table.
+	AuthSessionsTable = &schema.Table{
+		Name:       "auth_sessions",
+		Columns:    AuthSessionsColumns,
+		PrimaryKey: []*schema.Column{AuthSessionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "auth_sessions_users_auth_sessions",
+				Columns:    []*schema.Column{AuthSessionsColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "authsession_user_id_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AuthSessionsColumns[4], AuthSessionsColumns[2]},
+			},
+			{
+				Name:    "authsession_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AuthSessionsColumns[2]},
+			},
+		},
+	}
 	// CommentsColumns holds the columns for the "comments" table.
 	CommentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -580,6 +614,7 @@ var (
 	Tables = []*schema.Table{
 		AttachmentsTable,
 		AuditLogsTable,
+		AuthSessionsTable,
 		CommentsTable,
 		MembershipsTable,
 		NotificationsTable,
@@ -601,6 +636,7 @@ func init() {
 	AuditLogsTable.ForeignKeys[0].RefTable = MembershipsTable
 	AuditLogsTable.ForeignKeys[1].RefTable = TenantsTable
 	AuditLogsTable.ForeignKeys[2].RefTable = UsersTable
+	AuthSessionsTable.ForeignKeys[0].RefTable = UsersTable
 	CommentsTable.ForeignKeys[0].RefTable = MembershipsTable
 	CommentsTable.ForeignKeys[1].RefTable = TasksTable
 	CommentsTable.ForeignKeys[2].RefTable = TenantsTable

@@ -29,6 +29,7 @@ func (User) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.To("memberships", Membership.Type),
 		edge.To("platform_audit_logs", AuditLog.Type),
+		edge.To("auth_sessions", AuthSession.Type),
 	}
 }
 

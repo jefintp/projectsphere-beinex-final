@@ -18,10 +18,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-const (
-	entSchemaVersion = "000_ent_schema"
-	migrationVersion = "001_tenant_integrity"
-)
+const entSchemaVersion = "000_ent_schema"
 
 var requiredConstraints = []string{
 	"fk_memberships_tenant_role",
@@ -105,12 +102,14 @@ func (d *Database) Migrate(ctx context.Context) error {
 		}
 	}
 
-	script, err := migrations.Files.ReadFile("001_tenant_integrity.sql")
-	if err != nil {
-		return fmt.Errorf("read tenant integrity migration: %w", err)
-	}
-	if err := d.applySQLMigration(ctx, string(script)); err != nil {
-		return err
+	for _, version := range []string{"001_tenant_integrity", "002_auth_sessions"} {
+		script, err := migrations.Files.ReadFile(version + ".sql")
+		if err != nil {
+			return fmt.Errorf("read migration %s: %w", version, err)
+		}
+		if err := d.applySQLMigration(ctx, version, string(script)); err != nil {
+			return err
+		}
 	}
 	return d.Verify(ctx)
 }
@@ -138,8 +137,8 @@ func (d *Database) recordMigration(ctx context.Context, version string) error {
 	return nil
 }
 
-func (d *Database) applySQLMigration(ctx context.Context, script string) (err error) {
-	applied, err := d.migrationApplied(ctx, migrationVersion)
+func (d *Database) applySQLMigration(ctx context.Context, version, script string) (err error) {
+	applied, err := d.migrationApplied(ctx, version)
 	if err != nil {
 		return err
 	}
@@ -149,11 +148,11 @@ func (d *Database) applySQLMigration(ctx context.Context, script string) (err er
 
 	tx, err := d.sqlDB.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin migration %s: %w", migrationVersion, err)
+		return fmt.Errorf("begin migration %s: %w", version, err)
 	}
 	defer func() {
 		if rollbackErr := tx.Rollback(); rollbackErr != nil && !errors.Is(rollbackErr, sql.ErrTxDone) {
-			err = errors.Join(err, fmt.Errorf("rollback migration %s: %w", migrationVersion, rollbackErr))
+			err = errors.Join(err, fmt.Errorf("rollback migration %s: %w", version, rollbackErr))
 		}
 	}()
 
@@ -163,18 +162,18 @@ func (d *Database) applySQLMigration(ctx context.Context, script string) (err er
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
-			return fmt.Errorf("apply migration %s: %w", migrationVersion, err)
+			return fmt.Errorf("apply migration %s: %w", version, err)
 		}
 	}
 	if _, err := tx.ExecContext(
 		ctx,
 		`INSERT INTO "schema_migrations" ("version") VALUES ($1)`,
-		migrationVersion,
+		version,
 	); err != nil {
-		return fmt.Errorf("record migration %s: %w", migrationVersion, err)
+		return fmt.Errorf("record migration %s: %w", version, err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit migration %s: %w", migrationVersion, err)
+		return fmt.Errorf("commit migration %s: %w", version, err)
 	}
 	return nil
 }

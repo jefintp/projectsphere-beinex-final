@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"projectsphere/backend/ent/attachment"
 	"projectsphere/backend/ent/auditlog"
+	"projectsphere/backend/ent/authsession"
 	"projectsphere/backend/ent/comment"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/notification"
@@ -87,6 +88,7 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			attachment.Table:     attachment.ValidColumn,
 			auditlog.Table:       auditlog.ValidColumn,
+			authsession.Table:    authsession.ValidColumn,
 			comment.Table:        comment.ValidColumn,
 			membership.Table:     membership.ValidColumn,
 			notification.Table:   notification.ValidColumn,

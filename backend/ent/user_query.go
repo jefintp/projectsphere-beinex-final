@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"projectsphere/backend/ent/auditlog"
+	"projectsphere/backend/ent/authsession"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/predicate"
 	"projectsphere/backend/ent/user"
@@ -28,6 +29,7 @@ type UserQuery struct {
 	predicates            []predicate.User
 	withMemberships       *MembershipQuery
 	withPlatformAuditLogs *AuditLogQuery
+	withAuthSessions      *AuthSessionQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -101,6 +103,28 @@ func (_q *UserQuery) QueryPlatformAuditLogs() *AuditLogQuery {
 			sqlgraph.From(user.Table, user.FieldID, selector),
 			sqlgraph.To(auditlog.Table, auditlog.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.PlatformAuditLogsTable, user.PlatformAuditLogsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAuthSessions chains the current query on the "auth_sessions" edge.
+func (_q *UserQuery) QueryAuthSessions() *AuthSessionQuery {
+	query := (&AuthSessionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(authsession.Table, authsession.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AuthSessionsTable, user.AuthSessionsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -302,6 +326,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		predicates:            append([]predicate.User{}, _q.predicates...),
 		withMemberships:       _q.withMemberships.Clone(),
 		withPlatformAuditLogs: _q.withPlatformAuditLogs.Clone(),
+		withAuthSessions:      _q.withAuthSessions.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -327,6 +352,17 @@ func (_q *UserQuery) WithPlatformAuditLogs(opts ...func(*AuditLogQuery)) *UserQu
 		opt(query)
 	}
 	_q.withPlatformAuditLogs = query
+	return _q
+}
+
+// WithAuthSessions tells the query-builder to eager-load the nodes that are connected to
+// the "auth_sessions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithAuthSessions(opts ...func(*AuthSessionQuery)) *UserQuery {
+	query := (&AuthSessionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAuthSessions = query
 	return _q
 }
 
@@ -408,9 +444,10 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [3]bool{
 			_q.withMemberships != nil,
 			_q.withPlatformAuditLogs != nil,
+			_q.withAuthSessions != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -442,6 +479,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadPlatformAuditLogs(ctx, query, nodes,
 			func(n *User) { n.Edges.PlatformAuditLogs = []*AuditLog{} },
 			func(n *User, e *AuditLog) { n.Edges.PlatformAuditLogs = append(n.Edges.PlatformAuditLogs, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAuthSessions; query != nil {
+		if err := _q.loadAuthSessions(ctx, query, nodes,
+			func(n *User) { n.Edges.AuthSessions = []*AuthSession{} },
+			func(n *User, e *AuthSession) { n.Edges.AuthSessions = append(n.Edges.AuthSessions, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -506,6 +550,36 @@ func (_q *UserQuery) loadPlatformAuditLogs(ctx context.Context, query *AuditLogQ
 		node, ok := nodeids[*fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "actor_user_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadAuthSessions(ctx context.Context, query *AuthSessionQuery, nodes []*User, init func(*User), assign func(*User, *AuthSession)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(authsession.FieldUserID)
+	}
+	query.Where(predicate.AuthSession(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.AuthSessionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

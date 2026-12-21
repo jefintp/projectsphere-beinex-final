@@ -1,0 +1,266 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"entgo.io/ent/dialect/sql/sqlgraph"
+	"projectsphere/backend/ent"
+	"projectsphere/backend/ent/authsession"
+	"projectsphere/backend/ent/membership"
+	"projectsphere/backend/ent/tenant"
+	"projectsphere/backend/ent/user"
+	"projectsphere/backend/internal/auth"
+	"projectsphere/backend/internal/auth/dto"
+
+	"github.com/google/uuid"
+)
+
+type Repository struct {
+	client *ent.Client
+}
+
+type Account struct {
+	User        *ent.User
+	Memberships []*ent.Membership
+}
+
+type Registration struct {
+	UserID      uuid.UUID
+	TenantID    uuid.UUID
+	UserName    string
+	Email       string
+	TenantName  string
+	InitialRole string
+}
+
+func New(client *ent.Client) *Repository {
+	return &Repository{client: client}
+}
+
+func (r *Repository) Register(
+	ctx context.Context,
+	organizationName string,
+	slug string,
+	adminName string,
+	email string,
+	passwordHash string,
+) (result Registration, err error) {
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return Registration{}, fmt.Errorf("begin registration transaction: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			rollbackErr := tx.Rollback()
+			if rollbackErr != nil {
+				err = errors.Join(err, fmt.Errorf("rollback registration transaction: %w", rollbackErr))
+			}
+		}
+	}()
+
+	exists, err := tx.User.Query().Where(user.EmailEQ(email)).Exist(ctx)
+	if err != nil {
+		return Registration{}, fmt.Errorf("check registration email: %w", err)
+	}
+	if exists {
+		return Registration{}, auth.ErrConflict
+	}
+	exists, err = tx.Tenant.Query().Where(tenant.SlugEQ(slug)).Exist(ctx)
+	if err != nil {
+		return Registration{}, fmt.Errorf("check organization slug: %w", err)
+	}
+	if exists {
+		return Registration{}, auth.ErrConflict
+	}
+
+	org, err := tx.Tenant.Create().SetSlug(slug).SetName(organizationName).Save(ctx)
+	if err != nil {
+		return Registration{}, registrationError(err)
+	}
+	admin, err := tx.User.Create().
+		SetName(adminName).
+		SetEmail(email).
+		SetPasswordHash(passwordHash).
+		Save(ctx)
+	if err != nil {
+		return Registration{}, registrationError(err)
+	}
+
+	var adminRole *ent.Role
+	for _, tenantRole := range []struct {
+		code string
+		name string
+	}{
+		{code: "ORGANIZATION_ADMIN", name: "Organization Admin"},
+		{code: "PROJECT_MANAGER", name: "Project Manager"},
+		{code: "TEAM_MEMBER", name: "Team Member"},
+	} {
+		createdRole, createErr := tx.Role.Create().
+			SetTenant(org).
+			SetCode(tenantRole.code).
+			SetName(tenantRole.name).
+			SetIsSystem(true).
+			Save(ctx)
+		if createErr != nil {
+			return Registration{}, registrationError(createErr)
+		}
+		if tenantRole.code == "ORGANIZATION_ADMIN" {
+			adminRole = createdRole
+		}
+	}
+	if adminRole == nil {
+		return Registration{}, errors.New("initial organization role was not created")
+	}
+	if _, err := tx.Membership.Create().
+		SetTenant(org).
+		SetUser(admin).
+		SetRole(adminRole).
+		Save(ctx); err != nil {
+		return Registration{}, registrationError(err)
+	}
+
+	result = Registration{
+		UserID:      admin.ID,
+		TenantID:    org.ID,
+		UserName:    admin.Name,
+		Email:       admin.Email,
+		TenantName:  org.Name,
+		InitialRole: adminRole.Code,
+	}
+	if err := tx.Commit(); err != nil {
+		return Registration{}, fmt.Errorf("commit registration transaction: %w", err)
+	}
+	committed = true
+	return result, nil
+}
+
+func (r *Repository) FindAccountByEmail(ctx context.Context, email string) (*Account, error) {
+	found, err := r.client.User.Query().
+		Where(user.EmailEQ(email)).
+		WithMemberships(func(query *ent.MembershipQuery) {
+			query.WithRole().WithTenant()
+		}).
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find account by email: %w", err)
+	}
+	return &Account{User: found, Memberships: found.Edges.Memberships}, nil
+}
+
+func (r *Repository) CreateSession(ctx context.Context, sessionID, userID uuid.UUID, expiresAt time.Time) error {
+	if _, err := r.client.AuthSession.Create().
+		SetID(sessionID).
+		SetUserID(userID).
+		SetExpiresAt(expiresAt).
+		Save(ctx); err != nil {
+		return fmt.Errorf("create authentication session: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) ResolveSession(ctx context.Context, claims dto.TokenClaims) (dto.Principal, error) {
+	sessionID, err := uuid.Parse(claims.SessionID)
+	if err != nil {
+		return dto.Principal{}, auth.ErrInvalidToken
+	}
+	userID, err := uuid.Parse(claims.UserID)
+	if err != nil {
+		return dto.Principal{}, auth.ErrInvalidToken
+	}
+
+	session, err := r.client.AuthSession.Query().
+		Where(
+			authsession.IDEQ(sessionID),
+			authsession.UserIDEQ(userID),
+			authsession.ExpiresAtGT(time.Now()),
+			authsession.RevokedAtIsNil(),
+		).
+		WithUser().
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return dto.Principal{}, auth.ErrInvalidToken
+	}
+	if err != nil {
+		return dto.Principal{}, fmt.Errorf("load authentication session: %w", err)
+	}
+	account := session.Edges.User
+	if account == nil || !account.IsActive {
+		return dto.Principal{}, auth.ErrInvalidToken
+	}
+
+	principal := dto.Principal{
+		UserID:    account.ID,
+		SessionID: session.ID,
+		Name:      account.Name,
+		Email:     account.Email,
+	}
+	if account.PlatformRole != nil {
+		if *account.PlatformRole != user.PlatformRoleSUPER_ADMIN || claims.Role != "SUPER_ADMIN" || claims.TenantID != nil {
+			return dto.Principal{}, auth.ErrInvalidToken
+		}
+		principal.Role = "SUPER_ADMIN"
+		return principal, nil
+	}
+	if claims.TenantID == nil {
+		return dto.Principal{}, auth.ErrInvalidToken
+	}
+	membershipRecord, err := r.client.Membership.Query().
+		Where(
+			membership.UserIDEQ(account.ID),
+			membership.TenantIDEQ(*claims.TenantID),
+			membership.StatusEQ(membership.StatusACTIVE),
+		).
+		WithRole().
+		WithTenant().
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return dto.Principal{}, auth.ErrInvalidToken
+	}
+	if err != nil {
+		return dto.Principal{}, fmt.Errorf("resolve user organization membership: %w", err)
+	}
+	if membershipRecord.Edges.Tenant == nil ||
+		membershipRecord.Edges.Tenant.Status != tenant.StatusACTIVE ||
+		membershipRecord.Edges.Role == nil ||
+		membershipRecord.Edges.Role.Code != claims.Role {
+		return dto.Principal{}, auth.ErrInvalidToken
+	}
+
+	tenantID := membershipRecord.TenantID
+	principal.Role = membershipRecord.Edges.Role.Code
+	principal.TenantID = &tenantID
+	principal.TenantName = membershipRecord.Edges.Tenant.Name
+	return principal, nil
+}
+
+func (r *Repository) RevokeSession(ctx context.Context, principal dto.Principal, at time.Time) error {
+	updated, err := r.client.AuthSession.Update().
+		Where(
+			authsession.IDEQ(principal.SessionID),
+			authsession.UserIDEQ(principal.UserID),
+			authsession.RevokedAtIsNil(),
+		).
+		SetRevokedAt(at).
+		Save(ctx)
+	if err != nil {
+		return fmt.Errorf("revoke authentication session: %w", err)
+	}
+	if updated != 1 {
+		return auth.ErrInvalidToken
+	}
+	return nil
+}
+
+func registrationError(err error) error {
+	if sqlgraph.IsConstraintError(err) {
+		return auth.ErrConflict
+	}
+	return fmt.Errorf("create registration records: %w", err)
+}

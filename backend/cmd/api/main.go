@@ -1,0 +1,104 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"projectsphere/backend/internal/auth/handler"
+	"projectsphere/backend/internal/auth/repository"
+	"projectsphere/backend/internal/auth/routes"
+	"projectsphere/backend/internal/auth/service"
+	"projectsphere/backend/internal/auth/token"
+	"projectsphere/backend/internal/config"
+	"projectsphere/backend/internal/database"
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("API server stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() (runErr error) {
+	dbConfig, err := config.LoadDatabaseConfig()
+	if err != nil {
+		return fmt.Errorf("load database configuration: %w", err)
+	}
+	authConfig, err := config.LoadAuthConfig()
+	if err != nil {
+		return fmt.Errorf("load authentication configuration: %w", err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	connectCtx, cancelConnect := context.WithTimeout(ctx, dbConfig.ConnectTimeout)
+	db, err := database.Connect(connectCtx, dbConfig)
+	cancelConnect()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			runErr = errors.Join(runErr, err)
+		}
+	}()
+	if err := db.Verify(ctx); err != nil {
+		return fmt.Errorf("database schema is not ready; run the migration command: %w", err)
+	}
+
+	tokenManager, err := token.NewManager(authConfig.JWTSecret, authConfig.JWTIssuer, authConfig.JWTTTL)
+	if err != nil {
+		return fmt.Errorf("configure JWT manager: %w", err)
+	}
+	authService := service.New(repository.New(db.Client), tokenManager)
+	authHandler := handler.New(authService)
+
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.Use(gin.Recovery())
+	routes.RegisterAuth(router, authHandler, authService)
+
+	address := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
+	if address == "" {
+		address = ":8080"
+	}
+	server := &http.Server{
+		Addr:              address,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	serverErr := make(chan error, 1)
+	go func() {
+		serverErr <- server.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serverErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return fmt.Errorf("serve HTTP API: %w", err)
+	case <-ctx.Done():
+		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancelShutdown()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("shut down HTTP server: %w", err)
+		}
+		if err := <-serverErr; !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("HTTP server shutdown failed: %w", err)
+		}
+		return nil
+	}
+}

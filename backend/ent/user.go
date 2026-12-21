@@ -44,9 +44,11 @@ type UserEdges struct {
 	Memberships []*Membership `json:"memberships,omitempty"`
 	// PlatformAuditLogs holds the value of the platform_audit_logs edge.
 	PlatformAuditLogs []*AuditLog `json:"platform_audit_logs,omitempty"`
+	// AuthSessions holds the value of the auth_sessions edge.
+	AuthSessions []*AuthSession `json:"auth_sessions,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // MembershipsOrErr returns the Memberships value or an error if the edge
@@ -65,6 +67,15 @@ func (e UserEdges) PlatformAuditLogsOrErr() ([]*AuditLog, error) {
 		return e.PlatformAuditLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "platform_audit_logs"}
+}
+
+// AuthSessionsOrErr returns the AuthSessions value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AuthSessionsOrErr() ([]*AuthSession, error) {
+	if e.loadedTypes[2] {
+		return e.AuthSessions, nil
+	}
+	return nil, &NotLoadedError{edge: "auth_sessions"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -165,6 +176,11 @@ func (_m *User) QueryMemberships() *MembershipQuery {
 // QueryPlatformAuditLogs queries the "platform_audit_logs" edge of the User entity.
 func (_m *User) QueryPlatformAuditLogs() *AuditLogQuery {
 	return NewUserClient(_m.config).QueryPlatformAuditLogs(_m)
+}
+
+// QueryAuthSessions queries the "auth_sessions" edge of the User entity.
+func (_m *User) QueryAuthSessions() *AuthSessionQuery {
+	return NewUserClient(_m.config).QueryAuthSessions(_m)
 }
 
 // Update returns a builder for updating this User.

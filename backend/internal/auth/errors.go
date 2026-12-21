@@ -1,0 +1,44 @@
+package auth
+
+import "fmt"
+
+type Error struct {
+	Status  int
+	Code    string
+	Message string
+	Cause   error
+}
+
+func (e *Error) Error() string {
+	if e.Cause != nil {
+		return fmt.Sprintf("%s: %v", e.Message, e.Cause)
+	}
+	return e.Message
+}
+
+func (e *Error) Unwrap() error {
+	return e.Cause
+}
+
+var (
+	ErrInvalidRequest = &Error{Status: 400, Code: "invalid_request", Message: "The request is invalid."}
+	ErrInvalidLogin   = &Error{Status: 401, Code: "invalid_credentials", Message: "Email or password is incorrect."}
+	ErrUnauthorized   = &Error{Status: 401, Code: "unauthorized", Message: "Authentication is required."}
+	ErrInvalidToken   = &Error{Status: 401, Code: "invalid_token", Message: "The access token is invalid or expired."}
+	ErrConflict       = &Error{Status: 409, Code: "account_conflict", Message: "An account with those details already exists."}
+	ErrTenantContext  = &Error{
+		Status:  409,
+		Code:    "organization_context_required",
+		Message: "This account has multiple organizations; organization selection is not available yet.",
+	}
+	ErrInternal = &Error{Status: 500, Code: "internal_error", Message: "An unexpected error occurred."}
+)
+
+func Internal(cause error) error {
+	return &Error{
+		Status:  ErrInternal.Status,
+		Code:    ErrInternal.Code,
+		Message: ErrInternal.Message,
+		Cause:   cause,
+	}
+}
