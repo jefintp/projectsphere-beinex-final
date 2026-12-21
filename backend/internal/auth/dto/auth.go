@@ -81,6 +81,10 @@ func NormalizeEmail(email string) string {
 }
 
 func validEmail(email string) bool {
+	return IsValidEmail(email)
+}
+
+func IsValidEmail(email string) bool {
 	email = strings.TrimSpace(email)
 	if email == "" || len(email) > 320 {
 		return false

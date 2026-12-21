@@ -20,6 +20,10 @@ import (
 	"projectsphere/backend/internal/auth/token"
 	"projectsphere/backend/internal/config"
 	"projectsphere/backend/internal/database"
+	organizationHandler "projectsphere/backend/internal/organization/handler"
+	organizationRepository "projectsphere/backend/internal/organization/repository"
+	organizationRoutes "projectsphere/backend/internal/organization/routes"
+	organizationService "projectsphere/backend/internal/organization/service"
 )
 
 func main() {
@@ -63,11 +67,14 @@ func run() (runErr error) {
 	}
 	authService := service.New(repository.New(db.Client), tokenManager)
 	authHandler := handler.New(authService)
+	orgService := organizationService.New(organizationRepository.New(db.Client))
+	orgHandler := organizationHandler.New(orgService)
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.Use(gin.Recovery())
 	routes.RegisterAuth(router, authHandler, authService)
+	organizationRoutes.Register(router, orgHandler, authService)
 
 	address := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
 	if address == "" {
