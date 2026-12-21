@@ -81,6 +81,13 @@ func (d *Database) Close() error {
 	return nil
 }
 
+func (d *Database) Ping(ctx context.Context) error {
+	if err := d.sqlDB.PingContext(ctx); err != nil {
+		return fmt.Errorf("ping PostgreSQL: %w", err)
+	}
+	return nil
+}
+
 func (d *Database) Migrate(ctx context.Context) error {
 	if _, err := d.sqlDB.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS "schema_migrations" (

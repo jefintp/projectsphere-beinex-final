@@ -21,6 +21,8 @@ import (
 	"projectsphere/backend/internal/auth/token"
 	"projectsphere/backend/internal/config"
 	"projectsphere/backend/internal/database"
+	"projectsphere/backend/internal/health"
+	"projectsphere/backend/internal/openapi"
 	organizationHandler "projectsphere/backend/internal/organization/handler"
 	organizationRepository "projectsphere/backend/internal/organization/repository"
 	organizationRoutes "projectsphere/backend/internal/organization/routes"
@@ -87,6 +89,8 @@ func run() (runErr error) {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.Use(gin.Recovery())
+	health.Register(router, db)
+	openapi.Register(router)
 	routes.RegisterAuth(router, authHandler, authService)
 	organizationRoutes.Register(router, orgHandler, authService)
 	projectRoutes.Register(router, projectAPIHandler, authService, projectAuthorizer)
