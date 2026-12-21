@@ -179,6 +179,21 @@ func (_c *MembershipCreate) AddAssignedTasks(v ...*Task) *MembershipCreate {
 	return _c.AddAssignedTaskIDs(ids...)
 }
 
+// AddCreatedTaskIDs adds the "created_tasks" edge to the Task entity by IDs.
+func (_c *MembershipCreate) AddCreatedTaskIDs(ids ...uuid.UUID) *MembershipCreate {
+	_c.mutation.AddCreatedTaskIDs(ids...)
+	return _c
+}
+
+// AddCreatedTasks adds the "created_tasks" edges to the Task entity.
+func (_c *MembershipCreate) AddCreatedTasks(v ...*Task) *MembershipCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCreatedTaskIDs(ids...)
+}
+
 // AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
 func (_c *MembershipCreate) AddCommentIDs(ids ...uuid.UUID) *MembershipCreate {
 	_c.mutation.AddCommentIDs(ids...)
@@ -473,6 +488,22 @@ func (_c *MembershipCreate) createSpec() (*Membership, *sqlgraph.CreateSpec) {
 			Inverse: false,
 			Table:   membership.AssignedTasksTable,
 			Columns: []string{membership.AssignedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CreatedTasksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   membership.CreatedTasksTable,
+			Columns: []string{membership.CreatedTasksColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),

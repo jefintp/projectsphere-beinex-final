@@ -516,10 +516,11 @@ var (
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "title", Type: field.TypeString, Size: 250},
 		{Name: "description", Type: field.TypeString, Nullable: true},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"TODO", "IN_PROGRESS", "BLOCKED", "DONE"}, Default: "TODO"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"TODO", "IN_PROGRESS", "REVIEW", "COMPLETED", "BLOCKED"}, Default: "TODO"},
 		{Name: "priority", Type: field.TypeEnum, Enums: []string{"LOW", "MEDIUM", "HIGH", "URGENT"}, Default: "MEDIUM"},
 		{Name: "due_date", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "date"}},
 		{Name: "assigned_membership_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "created_by_membership_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "project_id", Type: field.TypeUUID},
 		{Name: "tenant_id", Type: field.TypeUUID},
 	}
@@ -536,14 +537,20 @@ var (
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "tasks_projects_tasks",
+				Symbol:     "tasks_memberships_created_tasks",
 				Columns:    []*schema.Column{TasksColumns[9]},
+				RefColumns: []*schema.Column{MembershipsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "tasks_projects_tasks",
+				Columns:    []*schema.Column{TasksColumns[10]},
 				RefColumns: []*schema.Column{ProjectsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "tasks_tenants_tasks",
-				Columns:    []*schema.Column{TasksColumns[10]},
+				Columns:    []*schema.Column{TasksColumns[11]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -552,22 +559,32 @@ var (
 			{
 				Name:    "task_tenant_id_id",
 				Unique:  true,
-				Columns: []*schema.Column{TasksColumns[10], TasksColumns[0]},
+				Columns: []*schema.Column{TasksColumns[11], TasksColumns[0]},
+			},
+			{
+				Name:    "task_tenant_id_created_by_membership_id",
+				Unique:  false,
+				Columns: []*schema.Column{TasksColumns[11], TasksColumns[9]},
+			},
+			{
+				Name:    "task_tenant_id_project_id_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{TasksColumns[11], TasksColumns[10], TasksColumns[2]},
 			},
 			{
 				Name:    "task_tenant_id_project_id_status_priority",
 				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[10], TasksColumns[9], TasksColumns[5], TasksColumns[6]},
+				Columns: []*schema.Column{TasksColumns[11], TasksColumns[10], TasksColumns[5], TasksColumns[6]},
 			},
 			{
 				Name:    "task_tenant_id_due_date",
 				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[10], TasksColumns[7]},
+				Columns: []*schema.Column{TasksColumns[11], TasksColumns[7]},
 			},
 			{
 				Name:    "task_tenant_id_assigned_membership_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[10], TasksColumns[8], TasksColumns[5]},
+				Columns: []*schema.Column{TasksColumns[11], TasksColumns[8], TasksColumns[5]},
 			},
 		},
 	}
@@ -667,6 +684,7 @@ func init() {
 	RolePermissionsTable.ForeignKeys[1].RefTable = RolesTable
 	RolePermissionsTable.ForeignKeys[2].RefTable = TenantsTable
 	TasksTable.ForeignKeys[0].RefTable = MembershipsTable
-	TasksTable.ForeignKeys[1].RefTable = ProjectsTable
-	TasksTable.ForeignKeys[2].RefTable = TenantsTable
+	TasksTable.ForeignKeys[1].RefTable = MembershipsTable
+	TasksTable.ForeignKeys[2].RefTable = ProjectsTable
+	TasksTable.ForeignKeys[3].RefTable = TenantsTable
 }

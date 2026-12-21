@@ -424,6 +424,29 @@ func HasAssignedTasksWith(preds ...predicate.Task) predicate.Membership {
 	})
 }
 
+// HasCreatedTasks applies the HasEdge predicate on the "created_tasks" edge.
+func HasCreatedTasks() predicate.Membership {
+	return predicate.Membership(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CreatedTasksTable, CreatedTasksColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCreatedTasksWith applies the HasEdge predicate on the "created_tasks" edge with a given conditions (other predicates).
+func HasCreatedTasksWith(preds ...predicate.Task) predicate.Membership {
+	return predicate.Membership(func(s *sql.Selector) {
+		step := newCreatedTasksStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasComments applies the HasEdge predicate on the "comments" edge.
 func HasComments() predicate.Membership {
 	return predicate.Membership(func(s *sql.Selector) {

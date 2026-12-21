@@ -96,6 +96,11 @@ func AssignedMembershipID(v uuid.UUID) predicate.Task {
 	return predicate.Task(sql.FieldEQ(FieldAssignedMembershipID, v))
 }
 
+// CreatedByMembershipID applies equality check predicate on the "created_by_membership_id" field. It's identical to CreatedByMembershipIDEQ.
+func CreatedByMembershipID(v uuid.UUID) predicate.Task {
+	return predicate.Task(sql.FieldEQ(FieldCreatedByMembershipID, v))
+}
+
 // TenantIDEQ applies the EQ predicate on the "tenant_id" field.
 func TenantIDEQ(v uuid.UUID) predicate.Task {
 	return predicate.Task(sql.FieldEQ(FieldTenantID, v))
@@ -476,6 +481,36 @@ func AssignedMembershipIDNotNil() predicate.Task {
 	return predicate.Task(sql.FieldNotNull(FieldAssignedMembershipID))
 }
 
+// CreatedByMembershipIDEQ applies the EQ predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDEQ(v uuid.UUID) predicate.Task {
+	return predicate.Task(sql.FieldEQ(FieldCreatedByMembershipID, v))
+}
+
+// CreatedByMembershipIDNEQ applies the NEQ predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDNEQ(v uuid.UUID) predicate.Task {
+	return predicate.Task(sql.FieldNEQ(FieldCreatedByMembershipID, v))
+}
+
+// CreatedByMembershipIDIn applies the In predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDIn(vs ...uuid.UUID) predicate.Task {
+	return predicate.Task(sql.FieldIn(FieldCreatedByMembershipID, vs...))
+}
+
+// CreatedByMembershipIDNotIn applies the NotIn predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDNotIn(vs ...uuid.UUID) predicate.Task {
+	return predicate.Task(sql.FieldNotIn(FieldCreatedByMembershipID, vs...))
+}
+
+// CreatedByMembershipIDIsNil applies the IsNil predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDIsNil() predicate.Task {
+	return predicate.Task(sql.FieldIsNull(FieldCreatedByMembershipID))
+}
+
+// CreatedByMembershipIDNotNil applies the NotNil predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDNotNil() predicate.Task {
+	return predicate.Task(sql.FieldNotNull(FieldCreatedByMembershipID))
+}
+
 // HasTenant applies the HasEdge predicate on the "tenant" edge.
 func HasTenant() predicate.Task {
 	return predicate.Task(func(s *sql.Selector) {
@@ -537,6 +572,29 @@ func HasAssignee() predicate.Task {
 func HasAssigneeWith(preds ...predicate.Membership) predicate.Task {
 	return predicate.Task(func(s *sql.Selector) {
 		step := newAssigneeStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCreatedBy applies the HasEdge predicate on the "created_by" edge.
+func HasCreatedBy() predicate.Task {
+	return predicate.Task(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, CreatedByTable, CreatedByColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCreatedByWith applies the HasEdge predicate on the "created_by" edge with a given conditions (other predicates).
+func HasCreatedByWith(preds ...predicate.Membership) predicate.Task {
+	return predicate.Task(func(s *sql.Selector) {
+		step := newCreatedByStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

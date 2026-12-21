@@ -42,6 +42,8 @@ const (
 	EdgeCreatedProjects = "created_projects"
 	// EdgeAssignedTasks holds the string denoting the assigned_tasks edge name in mutations.
 	EdgeAssignedTasks = "assigned_tasks"
+	// EdgeCreatedTasks holds the string denoting the created_tasks edge name in mutations.
+	EdgeCreatedTasks = "created_tasks"
 	// EdgeComments holds the string denoting the comments edge name in mutations.
 	EdgeComments = "comments"
 	// EdgeAttachments holds the string denoting the attachments edge name in mutations.
@@ -94,6 +96,13 @@ const (
 	AssignedTasksInverseTable = "tasks"
 	// AssignedTasksColumn is the table column denoting the assigned_tasks relation/edge.
 	AssignedTasksColumn = "assigned_membership_id"
+	// CreatedTasksTable is the table that holds the created_tasks relation/edge.
+	CreatedTasksTable = "tasks"
+	// CreatedTasksInverseTable is the table name for the Task entity.
+	// It exists in this package in order to avoid circular dependency with the "task" package.
+	CreatedTasksInverseTable = "tasks"
+	// CreatedTasksColumn is the table column denoting the created_tasks relation/edge.
+	CreatedTasksColumn = "created_by_membership_id"
 	// CommentsTable is the table that holds the comments relation/edge.
 	CommentsTable = "comments"
 	// CommentsInverseTable is the table name for the Comment entity.
@@ -291,6 +300,20 @@ func ByAssignedTasks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByCreatedTasksCount orders the results by created_tasks count.
+func ByCreatedTasksCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCreatedTasksStep(), opts...)
+	}
+}
+
+// ByCreatedTasks orders the results by created_tasks terms.
+func ByCreatedTasks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCreatedTasksStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByCommentsCount orders the results by comments count.
 func ByCommentsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -386,6 +409,13 @@ func newAssignedTasksStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AssignedTasksInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AssignedTasksTable, AssignedTasksColumn),
+	)
+}
+func newCreatedTasksStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CreatedTasksInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CreatedTasksTable, CreatedTasksColumn),
 	)
 }
 func newCommentsStep() *sqlgraph.Step {

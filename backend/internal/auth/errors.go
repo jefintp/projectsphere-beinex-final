@@ -39,6 +39,16 @@ var (
 		Code:    "project_archived",
 		Message: "Project members cannot be changed while the project is archived.",
 	}
+	ErrTaskStatusConflict = &Error{
+		Status:  409,
+		Code:    "task_status_conflict",
+		Message: "The task status has changed or the requested transition is not permitted.",
+	}
+	ErrTaskHasDependents = &Error{
+		Status:  409,
+		Code:    "task_has_dependents",
+		Message: "The task cannot be deleted while it has comments or attachments.",
+	}
 	ErrSharedProfile = &Error{
 		Status:  409,
 		Code:    "shared_account_profile",

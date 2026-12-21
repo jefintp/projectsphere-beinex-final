@@ -142,6 +142,20 @@ func (_c *TaskCreate) SetNillableAssignedMembershipID(v *uuid.UUID) *TaskCreate 
 	return _c
 }
 
+// SetCreatedByMembershipID sets the "created_by_membership_id" field.
+func (_c *TaskCreate) SetCreatedByMembershipID(v uuid.UUID) *TaskCreate {
+	_c.mutation.SetCreatedByMembershipID(v)
+	return _c
+}
+
+// SetNillableCreatedByMembershipID sets the "created_by_membership_id" field if the given value is not nil.
+func (_c *TaskCreate) SetNillableCreatedByMembershipID(v *uuid.UUID) *TaskCreate {
+	if v != nil {
+		_c.SetCreatedByMembershipID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *TaskCreate) SetID(v uuid.UUID) *TaskCreate {
 	_c.mutation.SetID(v)
@@ -183,6 +197,25 @@ func (_c *TaskCreate) SetNillableAssigneeID(id *uuid.UUID) *TaskCreate {
 // SetAssignee sets the "assignee" edge to the Membership entity.
 func (_c *TaskCreate) SetAssignee(v *Membership) *TaskCreate {
 	return _c.SetAssigneeID(v.ID)
+}
+
+// SetCreatedByID sets the "created_by" edge to the Membership entity by ID.
+func (_c *TaskCreate) SetCreatedByID(id uuid.UUID) *TaskCreate {
+	_c.mutation.SetCreatedByID(id)
+	return _c
+}
+
+// SetNillableCreatedByID sets the "created_by" edge to the Membership entity by ID if the given value is not nil.
+func (_c *TaskCreate) SetNillableCreatedByID(id *uuid.UUID) *TaskCreate {
+	if id != nil {
+		_c = _c.SetCreatedByID(*id)
+	}
+	return _c
+}
+
+// SetCreatedBy sets the "created_by" edge to the Membership entity.
+func (_c *TaskCreate) SetCreatedBy(v *Membership) *TaskCreate {
+	return _c.SetCreatedByID(v.ID)
 }
 
 // AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
@@ -428,6 +461,23 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.AssignedMembershipID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CreatedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   task.CreatedByTable,
+			Columns: []string{task.CreatedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CreatedByMembershipID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.CommentsIDs(); len(nodes) > 0 {

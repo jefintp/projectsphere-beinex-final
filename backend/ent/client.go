@@ -1211,6 +1211,22 @@ func (c *MembershipClient) QueryAssignedTasks(_m *Membership) *TaskQuery {
 	return query
 }
 
+// QueryCreatedTasks queries the created_tasks edge of a Membership.
+func (c *MembershipClient) QueryCreatedTasks(_m *Membership) *TaskQuery {
+	query := (&TaskClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(membership.Table, membership.FieldID, id),
+			sqlgraph.To(task.Table, task.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, membership.CreatedTasksTable, membership.CreatedTasksColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryComments queries the comments edge of a Membership.
 func (c *MembershipClient) QueryComments(_m *Membership) *CommentQuery {
 	query := (&CommentClient{config: c.config}).Query()
@@ -2503,6 +2519,22 @@ func (c *TaskClient) QueryAssignee(_m *Task) *MembershipQuery {
 			sqlgraph.From(task.Table, task.FieldID, id),
 			sqlgraph.To(membership.Table, membership.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, task.AssigneeTable, task.AssigneeColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCreatedBy queries the created_by edge of a Task.
+func (c *TaskClient) QueryCreatedBy(_m *Task) *MembershipQuery {
+	query := (&MembershipClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(task.Table, task.FieldID, id),
+			sqlgraph.To(membership.Table, membership.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, task.CreatedByTable, task.CreatedByColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil

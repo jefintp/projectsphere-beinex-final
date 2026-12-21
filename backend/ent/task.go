@@ -41,6 +41,8 @@ type Task struct {
 	DueDate *time.Time `json:"due_date,omitempty"`
 	// AssignedMembershipID holds the value of the "assigned_membership_id" field.
 	AssignedMembershipID *uuid.UUID `json:"assigned_membership_id,omitempty"`
+	// CreatedByMembershipID holds the value of the "created_by_membership_id" field.
+	CreatedByMembershipID *uuid.UUID `json:"created_by_membership_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the TaskQuery when eager-loading is set.
 	Edges        TaskEdges `json:"edges"`
@@ -55,13 +57,15 @@ type TaskEdges struct {
 	Project *Project `json:"project,omitempty"`
 	// Assignee holds the value of the assignee edge.
 	Assignee *Membership `json:"assignee,omitempty"`
+	// CreatedBy holds the value of the created_by edge.
+	CreatedBy *Membership `json:"created_by,omitempty"`
 	// Comments holds the value of the comments edge.
 	Comments []*Comment `json:"comments,omitempty"`
 	// Attachments holds the value of the attachments edge.
 	Attachments []*Attachment `json:"attachments,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [5]bool
+	loadedTypes [6]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -97,10 +101,21 @@ func (e TaskEdges) AssigneeOrErr() (*Membership, error) {
 	return nil, &NotLoadedError{edge: "assignee"}
 }
 
+// CreatedByOrErr returns the CreatedBy value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e TaskEdges) CreatedByOrErr() (*Membership, error) {
+	if e.CreatedBy != nil {
+		return e.CreatedBy, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: membership.Label}
+	}
+	return nil, &NotLoadedError{edge: "created_by"}
+}
+
 // CommentsOrErr returns the Comments value or an error if the edge
 // was not loaded in eager-loading.
 func (e TaskEdges) CommentsOrErr() ([]*Comment, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[4] {
 		return e.Comments, nil
 	}
 	return nil, &NotLoadedError{edge: "comments"}
@@ -109,7 +124,7 @@ func (e TaskEdges) CommentsOrErr() ([]*Comment, error) {
 // AttachmentsOrErr returns the Attachments value or an error if the edge
 // was not loaded in eager-loading.
 func (e TaskEdges) AttachmentsOrErr() ([]*Attachment, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[5] {
 		return e.Attachments, nil
 	}
 	return nil, &NotLoadedError{edge: "attachments"}
@@ -120,7 +135,7 @@ func (*Task) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case task.FieldAssignedMembershipID:
+		case task.FieldAssignedMembershipID, task.FieldCreatedByMembershipID:
 			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		case task.FieldTitle, task.FieldDescription, task.FieldStatus, task.FieldPriority:
 			values[i] = new(sql.NullString)
@@ -211,6 +226,13 @@ func (_m *Task) assignValues(columns []string, values []any) error {
 				_m.AssignedMembershipID = new(uuid.UUID)
 				*_m.AssignedMembershipID = *value.S.(*uuid.UUID)
 			}
+		case task.FieldCreatedByMembershipID:
+			if value, ok := values[i].(*sql.NullScanner); !ok {
+				return fmt.Errorf("unexpected type %T for field created_by_membership_id", values[i])
+			} else if value.Valid {
+				_m.CreatedByMembershipID = new(uuid.UUID)
+				*_m.CreatedByMembershipID = *value.S.(*uuid.UUID)
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -237,6 +259,11 @@ func (_m *Task) QueryProject() *ProjectQuery {
 // QueryAssignee queries the "assignee" edge of the Task entity.
 func (_m *Task) QueryAssignee() *MembershipQuery {
 	return NewTaskClient(_m.config).QueryAssignee(_m)
+}
+
+// QueryCreatedBy queries the "created_by" edge of the Task entity.
+func (_m *Task) QueryCreatedBy() *MembershipQuery {
+	return NewTaskClient(_m.config).QueryCreatedBy(_m)
 }
 
 // QueryComments queries the "comments" edge of the Task entity.
@@ -303,6 +330,11 @@ func (_m *Task) String() string {
 	builder.WriteString(", ")
 	if v := _m.AssignedMembershipID; v != nil {
 		builder.WriteString("assigned_membership_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.CreatedByMembershipID; v != nil {
+		builder.WriteString("created_by_membership_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteByte(')')

@@ -40,6 +40,7 @@ type MembershipQuery struct {
 	withProjectMembers  *ProjectMemberQuery
 	withCreatedProjects *ProjectQuery
 	withAssignedTasks   *TaskQuery
+	withCreatedTasks    *TaskQuery
 	withComments        *CommentQuery
 	withAttachments     *AttachmentQuery
 	withNotifications   *NotificationQuery
@@ -205,6 +206,28 @@ func (_q *MembershipQuery) QueryAssignedTasks() *TaskQuery {
 			sqlgraph.From(membership.Table, membership.FieldID, selector),
 			sqlgraph.To(task.Table, task.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, membership.AssignedTasksTable, membership.AssignedTasksColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCreatedTasks chains the current query on the "created_tasks" edge.
+func (_q *MembershipQuery) QueryCreatedTasks() *TaskQuery {
+	query := (&TaskClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(membership.Table, membership.FieldID, selector),
+			sqlgraph.To(task.Table, task.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, membership.CreatedTasksTable, membership.CreatedTasksColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -498,6 +521,7 @@ func (_q *MembershipQuery) Clone() *MembershipQuery {
 		withProjectMembers:  _q.withProjectMembers.Clone(),
 		withCreatedProjects: _q.withCreatedProjects.Clone(),
 		withAssignedTasks:   _q.withAssignedTasks.Clone(),
+		withCreatedTasks:    _q.withCreatedTasks.Clone(),
 		withComments:        _q.withComments.Clone(),
 		withAttachments:     _q.withAttachments.Clone(),
 		withNotifications:   _q.withNotifications.Clone(),
@@ -571,6 +595,17 @@ func (_q *MembershipQuery) WithAssignedTasks(opts ...func(*TaskQuery)) *Membersh
 		opt(query)
 	}
 	_q.withAssignedTasks = query
+	return _q
+}
+
+// WithCreatedTasks tells the query-builder to eager-load the nodes that are connected to
+// the "created_tasks" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *MembershipQuery) WithCreatedTasks(opts ...func(*TaskQuery)) *MembershipQuery {
+	query := (&TaskClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCreatedTasks = query
 	return _q
 }
 
@@ -696,13 +731,14 @@ func (_q *MembershipQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*M
 	var (
 		nodes       = []*Membership{}
 		_spec       = _q.querySpec()
-		loadedTypes = [10]bool{
+		loadedTypes = [11]bool{
 			_q.withTenant != nil,
 			_q.withUser != nil,
 			_q.withRole != nil,
 			_q.withProjectMembers != nil,
 			_q.withCreatedProjects != nil,
 			_q.withAssignedTasks != nil,
+			_q.withCreatedTasks != nil,
 			_q.withComments != nil,
 			_q.withAttachments != nil,
 			_q.withNotifications != nil,
@@ -763,6 +799,13 @@ func (_q *MembershipQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*M
 		if err := _q.loadAssignedTasks(ctx, query, nodes,
 			func(n *Membership) { n.Edges.AssignedTasks = []*Task{} },
 			func(n *Membership, e *Task) { n.Edges.AssignedTasks = append(n.Edges.AssignedTasks, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCreatedTasks; query != nil {
+		if err := _q.loadCreatedTasks(ctx, query, nodes,
+			func(n *Membership) { n.Edges.CreatedTasks = []*Task{} },
+			func(n *Membership, e *Task) { n.Edges.CreatedTasks = append(n.Edges.CreatedTasks, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -975,6 +1018,39 @@ func (_q *MembershipQuery) loadAssignedTasks(ctx context.Context, query *TaskQue
 		node, ok := nodeids[*fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "assigned_membership_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *MembershipQuery) loadCreatedTasks(ctx context.Context, query *TaskQuery, nodes []*Membership, init func(*Membership), assign func(*Membership, *Task)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Membership)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(task.FieldCreatedByMembershipID)
+	}
+	query.Where(predicate.Task(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(membership.CreatedTasksColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.CreatedByMembershipID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "created_by_membership_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "created_by_membership_id" returned %v for node %v`, *fk, n.ID)
 		}
 		assign(node, n)
 	}

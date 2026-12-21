@@ -3124,6 +3124,9 @@ type MembershipMutation struct {
 	assigned_tasks          map[uuid.UUID]struct{}
 	removedassigned_tasks   map[uuid.UUID]struct{}
 	clearedassigned_tasks   bool
+	created_tasks           map[uuid.UUID]struct{}
+	removedcreated_tasks    map[uuid.UUID]struct{}
+	clearedcreated_tasks    bool
 	comments                map[uuid.UUID]struct{}
 	removedcomments         map[uuid.UUID]struct{}
 	clearedcomments         bool
@@ -3740,6 +3743,60 @@ func (m *MembershipMutation) ResetAssignedTasks() {
 	m.removedassigned_tasks = nil
 }
 
+// AddCreatedTaskIDs adds the "created_tasks" edge to the Task entity by ids.
+func (m *MembershipMutation) AddCreatedTaskIDs(ids ...uuid.UUID) {
+	if m.created_tasks == nil {
+		m.created_tasks = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.created_tasks[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCreatedTasks clears the "created_tasks" edge to the Task entity.
+func (m *MembershipMutation) ClearCreatedTasks() {
+	m.clearedcreated_tasks = true
+}
+
+// CreatedTasksCleared reports if the "created_tasks" edge to the Task entity was cleared.
+func (m *MembershipMutation) CreatedTasksCleared() bool {
+	return m.clearedcreated_tasks
+}
+
+// RemoveCreatedTaskIDs removes the "created_tasks" edge to the Task entity by IDs.
+func (m *MembershipMutation) RemoveCreatedTaskIDs(ids ...uuid.UUID) {
+	if m.removedcreated_tasks == nil {
+		m.removedcreated_tasks = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.created_tasks, ids[i])
+		m.removedcreated_tasks[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCreatedTasks returns the removed IDs of the "created_tasks" edge to the Task entity.
+func (m *MembershipMutation) RemovedCreatedTasksIDs() (ids []uuid.UUID) {
+	for id := range m.removedcreated_tasks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CreatedTasksIDs returns the "created_tasks" edge IDs in the mutation.
+func (m *MembershipMutation) CreatedTasksIDs() (ids []uuid.UUID) {
+	for id := range m.created_tasks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCreatedTasks resets all changes to the "created_tasks" edge.
+func (m *MembershipMutation) ResetCreatedTasks() {
+	m.created_tasks = nil
+	m.clearedcreated_tasks = false
+	m.removedcreated_tasks = nil
+}
+
 // AddCommentIDs adds the "comments" edge to the Comment entity by ids.
 func (m *MembershipMutation) AddCommentIDs(ids ...uuid.UUID) {
 	if m.comments == nil {
@@ -4191,7 +4248,7 @@ func (m *MembershipMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *MembershipMutation) AddedEdges() []string {
-	edges := make([]string, 0, 10)
+	edges := make([]string, 0, 11)
 	if m.tenant != nil {
 		edges = append(edges, membership.EdgeTenant)
 	}
@@ -4209,6 +4266,9 @@ func (m *MembershipMutation) AddedEdges() []string {
 	}
 	if m.assigned_tasks != nil {
 		edges = append(edges, membership.EdgeAssignedTasks)
+	}
+	if m.created_tasks != nil {
+		edges = append(edges, membership.EdgeCreatedTasks)
 	}
 	if m.comments != nil {
 		edges = append(edges, membership.EdgeComments)
@@ -4259,6 +4319,12 @@ func (m *MembershipMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case membership.EdgeCreatedTasks:
+		ids := make([]ent.Value, 0, len(m.created_tasks))
+		for id := range m.created_tasks {
+			ids = append(ids, id)
+		}
+		return ids
 	case membership.EdgeComments:
 		ids := make([]ent.Value, 0, len(m.comments))
 		for id := range m.comments {
@@ -4289,7 +4355,7 @@ func (m *MembershipMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *MembershipMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 10)
+	edges := make([]string, 0, 11)
 	if m.removedproject_members != nil {
 		edges = append(edges, membership.EdgeProjectMembers)
 	}
@@ -4298,6 +4364,9 @@ func (m *MembershipMutation) RemovedEdges() []string {
 	}
 	if m.removedassigned_tasks != nil {
 		edges = append(edges, membership.EdgeAssignedTasks)
+	}
+	if m.removedcreated_tasks != nil {
+		edges = append(edges, membership.EdgeCreatedTasks)
 	}
 	if m.removedcomments != nil {
 		edges = append(edges, membership.EdgeComments)
@@ -4336,6 +4405,12 @@ func (m *MembershipMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case membership.EdgeCreatedTasks:
+		ids := make([]ent.Value, 0, len(m.removedcreated_tasks))
+		for id := range m.removedcreated_tasks {
+			ids = append(ids, id)
+		}
+		return ids
 	case membership.EdgeComments:
 		ids := make([]ent.Value, 0, len(m.removedcomments))
 		for id := range m.removedcomments {
@@ -4366,7 +4441,7 @@ func (m *MembershipMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *MembershipMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 10)
+	edges := make([]string, 0, 11)
 	if m.clearedtenant {
 		edges = append(edges, membership.EdgeTenant)
 	}
@@ -4384,6 +4459,9 @@ func (m *MembershipMutation) ClearedEdges() []string {
 	}
 	if m.clearedassigned_tasks {
 		edges = append(edges, membership.EdgeAssignedTasks)
+	}
+	if m.clearedcreated_tasks {
+		edges = append(edges, membership.EdgeCreatedTasks)
 	}
 	if m.clearedcomments {
 		edges = append(edges, membership.EdgeComments)
@@ -4416,6 +4494,8 @@ func (m *MembershipMutation) EdgeCleared(name string) bool {
 		return m.clearedcreated_projects
 	case membership.EdgeAssignedTasks:
 		return m.clearedassigned_tasks
+	case membership.EdgeCreatedTasks:
+		return m.clearedcreated_tasks
 	case membership.EdgeComments:
 		return m.clearedcomments
 	case membership.EdgeAttachments:
@@ -4466,6 +4546,9 @@ func (m *MembershipMutation) ResetEdge(name string) error {
 		return nil
 	case membership.EdgeAssignedTasks:
 		m.ResetAssignedTasks()
+		return nil
+	case membership.EdgeCreatedTasks:
+		m.ResetCreatedTasks()
 		return nil
 	case membership.EdgeComments:
 		m.ResetComments()
@@ -9087,6 +9170,8 @@ type TaskMutation struct {
 	clearedproject     bool
 	assignee           *uuid.UUID
 	clearedassignee    bool
+	created_by         *uuid.UUID
+	clearedcreated_by  bool
 	comments           map[uuid.UUID]struct{}
 	removedcomments    map[uuid.UUID]struct{}
 	clearedcomments    bool
@@ -9601,6 +9686,55 @@ func (m *TaskMutation) ResetAssignedMembershipID() {
 	delete(m.clearedFields, task.FieldAssignedMembershipID)
 }
 
+// SetCreatedByMembershipID sets the "created_by_membership_id" field.
+func (m *TaskMutation) SetCreatedByMembershipID(u uuid.UUID) {
+	m.created_by = &u
+}
+
+// CreatedByMembershipID returns the value of the "created_by_membership_id" field in the mutation.
+func (m *TaskMutation) CreatedByMembershipID() (r uuid.UUID, exists bool) {
+	v := m.created_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedByMembershipID returns the old "created_by_membership_id" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldCreatedByMembershipID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedByMembershipID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedByMembershipID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedByMembershipID: %w", err)
+	}
+	return oldValue.CreatedByMembershipID, nil
+}
+
+// ClearCreatedByMembershipID clears the value of the "created_by_membership_id" field.
+func (m *TaskMutation) ClearCreatedByMembershipID() {
+	m.created_by = nil
+	m.clearedFields[task.FieldCreatedByMembershipID] = struct{}{}
+}
+
+// CreatedByMembershipIDCleared returns if the "created_by_membership_id" field was cleared in this mutation.
+func (m *TaskMutation) CreatedByMembershipIDCleared() bool {
+	_, ok := m.clearedFields[task.FieldCreatedByMembershipID]
+	return ok
+}
+
+// ResetCreatedByMembershipID resets all changes to the "created_by_membership_id" field.
+func (m *TaskMutation) ResetCreatedByMembershipID() {
+	m.created_by = nil
+	delete(m.clearedFields, task.FieldCreatedByMembershipID)
+}
+
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (m *TaskMutation) ClearTenant() {
 	m.clearedtenant = true
@@ -9693,6 +9827,46 @@ func (m *TaskMutation) AssigneeIDs() (ids []uuid.UUID) {
 func (m *TaskMutation) ResetAssignee() {
 	m.assignee = nil
 	m.clearedassignee = false
+}
+
+// SetCreatedByID sets the "created_by" edge to the Membership entity by id.
+func (m *TaskMutation) SetCreatedByID(id uuid.UUID) {
+	m.created_by = &id
+}
+
+// ClearCreatedBy clears the "created_by" edge to the Membership entity.
+func (m *TaskMutation) ClearCreatedBy() {
+	m.clearedcreated_by = true
+	m.clearedFields[task.FieldCreatedByMembershipID] = struct{}{}
+}
+
+// CreatedByCleared reports if the "created_by" edge to the Membership entity was cleared.
+func (m *TaskMutation) CreatedByCleared() bool {
+	return m.CreatedByMembershipIDCleared() || m.clearedcreated_by
+}
+
+// CreatedByID returns the "created_by" edge ID in the mutation.
+func (m *TaskMutation) CreatedByID() (id uuid.UUID, exists bool) {
+	if m.created_by != nil {
+		return *m.created_by, true
+	}
+	return
+}
+
+// CreatedByIDs returns the "created_by" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CreatedByID instead. It exists only for internal usage by the builders.
+func (m *TaskMutation) CreatedByIDs() (ids []uuid.UUID) {
+	if id := m.created_by; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCreatedBy resets all changes to the "created_by" edge.
+func (m *TaskMutation) ResetCreatedBy() {
+	m.created_by = nil
+	m.clearedcreated_by = false
 }
 
 // AddCommentIDs adds the "comments" edge to the Comment entity by ids.
@@ -9837,7 +10011,7 @@ func (m *TaskMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TaskMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.tenant != nil {
 		fields = append(fields, task.FieldTenantID)
 	}
@@ -9868,6 +10042,9 @@ func (m *TaskMutation) Fields() []string {
 	if m.assignee != nil {
 		fields = append(fields, task.FieldAssignedMembershipID)
 	}
+	if m.created_by != nil {
+		fields = append(fields, task.FieldCreatedByMembershipID)
+	}
 	return fields
 }
 
@@ -9896,6 +10073,8 @@ func (m *TaskMutation) Field(name string) (ent.Value, bool) {
 		return m.DueDate()
 	case task.FieldAssignedMembershipID:
 		return m.AssignedMembershipID()
+	case task.FieldCreatedByMembershipID:
+		return m.CreatedByMembershipID()
 	}
 	return nil, false
 }
@@ -9925,6 +10104,8 @@ func (m *TaskMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldDueDate(ctx)
 	case task.FieldAssignedMembershipID:
 		return m.OldAssignedMembershipID(ctx)
+	case task.FieldCreatedByMembershipID:
+		return m.OldCreatedByMembershipID(ctx)
 	}
 	return nil, fmt.Errorf("unknown Task field %s", name)
 }
@@ -10004,6 +10185,13 @@ func (m *TaskMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetAssignedMembershipID(v)
 		return nil
+	case task.FieldCreatedByMembershipID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedByMembershipID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Task field %s", name)
 }
@@ -10043,6 +10231,9 @@ func (m *TaskMutation) ClearedFields() []string {
 	if m.FieldCleared(task.FieldAssignedMembershipID) {
 		fields = append(fields, task.FieldAssignedMembershipID)
 	}
+	if m.FieldCleared(task.FieldCreatedByMembershipID) {
+		fields = append(fields, task.FieldCreatedByMembershipID)
+	}
 	return fields
 }
 
@@ -10065,6 +10256,9 @@ func (m *TaskMutation) ClearField(name string) error {
 		return nil
 	case task.FieldAssignedMembershipID:
 		m.ClearAssignedMembershipID()
+		return nil
+	case task.FieldCreatedByMembershipID:
+		m.ClearCreatedByMembershipID()
 		return nil
 	}
 	return fmt.Errorf("unknown Task nullable field %s", name)
@@ -10104,13 +10298,16 @@ func (m *TaskMutation) ResetField(name string) error {
 	case task.FieldAssignedMembershipID:
 		m.ResetAssignedMembershipID()
 		return nil
+	case task.FieldCreatedByMembershipID:
+		m.ResetCreatedByMembershipID()
+		return nil
 	}
 	return fmt.Errorf("unknown Task field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *TaskMutation) AddedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.tenant != nil {
 		edges = append(edges, task.EdgeTenant)
 	}
@@ -10119,6 +10316,9 @@ func (m *TaskMutation) AddedEdges() []string {
 	}
 	if m.assignee != nil {
 		edges = append(edges, task.EdgeAssignee)
+	}
+	if m.created_by != nil {
+		edges = append(edges, task.EdgeCreatedBy)
 	}
 	if m.comments != nil {
 		edges = append(edges, task.EdgeComments)
@@ -10145,6 +10345,10 @@ func (m *TaskMutation) AddedIDs(name string) []ent.Value {
 		if id := m.assignee; id != nil {
 			return []ent.Value{*id}
 		}
+	case task.EdgeCreatedBy:
+		if id := m.created_by; id != nil {
+			return []ent.Value{*id}
+		}
 	case task.EdgeComments:
 		ids := make([]ent.Value, 0, len(m.comments))
 		for id := range m.comments {
@@ -10163,7 +10367,7 @@ func (m *TaskMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *TaskMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.removedcomments != nil {
 		edges = append(edges, task.EdgeComments)
 	}
@@ -10195,7 +10399,7 @@ func (m *TaskMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *TaskMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.clearedtenant {
 		edges = append(edges, task.EdgeTenant)
 	}
@@ -10204,6 +10408,9 @@ func (m *TaskMutation) ClearedEdges() []string {
 	}
 	if m.clearedassignee {
 		edges = append(edges, task.EdgeAssignee)
+	}
+	if m.clearedcreated_by {
+		edges = append(edges, task.EdgeCreatedBy)
 	}
 	if m.clearedcomments {
 		edges = append(edges, task.EdgeComments)
@@ -10224,6 +10431,8 @@ func (m *TaskMutation) EdgeCleared(name string) bool {
 		return m.clearedproject
 	case task.EdgeAssignee:
 		return m.clearedassignee
+	case task.EdgeCreatedBy:
+		return m.clearedcreated_by
 	case task.EdgeComments:
 		return m.clearedcomments
 	case task.EdgeAttachments:
@@ -10245,6 +10454,9 @@ func (m *TaskMutation) ClearEdge(name string) error {
 	case task.EdgeAssignee:
 		m.ClearAssignee()
 		return nil
+	case task.EdgeCreatedBy:
+		m.ClearCreatedBy()
+		return nil
 	}
 	return fmt.Errorf("unknown Task unique edge %s", name)
 }
@@ -10261,6 +10473,9 @@ func (m *TaskMutation) ResetEdge(name string) error {
 		return nil
 	case task.EdgeAssignee:
 		m.ResetAssignee()
+		return nil
+	case task.EdgeCreatedBy:
+		m.ResetCreatedBy()
 		return nil
 	case task.EdgeComments:
 		m.ResetComments()

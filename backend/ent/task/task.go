@@ -36,12 +36,16 @@ const (
 	FieldDueDate = "due_date"
 	// FieldAssignedMembershipID holds the string denoting the assigned_membership_id field in the database.
 	FieldAssignedMembershipID = "assigned_membership_id"
+	// FieldCreatedByMembershipID holds the string denoting the created_by_membership_id field in the database.
+	FieldCreatedByMembershipID = "created_by_membership_id"
 	// EdgeTenant holds the string denoting the tenant edge name in mutations.
 	EdgeTenant = "tenant"
 	// EdgeProject holds the string denoting the project edge name in mutations.
 	EdgeProject = "project"
 	// EdgeAssignee holds the string denoting the assignee edge name in mutations.
 	EdgeAssignee = "assignee"
+	// EdgeCreatedBy holds the string denoting the created_by edge name in mutations.
+	EdgeCreatedBy = "created_by"
 	// EdgeComments holds the string denoting the comments edge name in mutations.
 	EdgeComments = "comments"
 	// EdgeAttachments holds the string denoting the attachments edge name in mutations.
@@ -69,6 +73,13 @@ const (
 	AssigneeInverseTable = "memberships"
 	// AssigneeColumn is the table column denoting the assignee relation/edge.
 	AssigneeColumn = "assigned_membership_id"
+	// CreatedByTable is the table that holds the created_by relation/edge.
+	CreatedByTable = "tasks"
+	// CreatedByInverseTable is the table name for the Membership entity.
+	// It exists in this package in order to avoid circular dependency with the "membership" package.
+	CreatedByInverseTable = "memberships"
+	// CreatedByColumn is the table column denoting the created_by relation/edge.
+	CreatedByColumn = "created_by_membership_id"
 	// CommentsTable is the table that holds the comments relation/edge.
 	CommentsTable = "comments"
 	// CommentsInverseTable is the table name for the Comment entity.
@@ -98,6 +109,7 @@ var Columns = []string{
 	FieldPriority,
 	FieldDueDate,
 	FieldAssignedMembershipID,
+	FieldCreatedByMembershipID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -133,8 +145,9 @@ const DefaultStatus = StatusTODO
 const (
 	StatusTODO        Status = "TODO"
 	StatusIN_PROGRESS Status = "IN_PROGRESS"
+	StatusREVIEW      Status = "REVIEW"
+	StatusCOMPLETED   Status = "COMPLETED"
 	StatusBLOCKED     Status = "BLOCKED"
-	StatusDONE        Status = "DONE"
 )
 
 func (s Status) String() string {
@@ -144,7 +157,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusTODO, StatusIN_PROGRESS, StatusBLOCKED, StatusDONE:
+	case StatusTODO, StatusIN_PROGRESS, StatusREVIEW, StatusCOMPLETED, StatusBLOCKED:
 		return nil
 	default:
 		return fmt.Errorf("task: invalid enum value for status field: %q", s)
@@ -237,6 +250,11 @@ func ByAssignedMembershipID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAssignedMembershipID, opts...).ToFunc()
 }
 
+// ByCreatedByMembershipID orders the results by the created_by_membership_id field.
+func ByCreatedByMembershipID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedByMembershipID, opts...).ToFunc()
+}
+
 // ByTenantField orders the results by tenant field.
 func ByTenantField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -255,6 +273,13 @@ func ByProjectField(field string, opts ...sql.OrderTermOption) OrderOption {
 func ByAssigneeField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newAssigneeStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByCreatedByField orders the results by created_by field.
+func ByCreatedByField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCreatedByStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -304,6 +329,13 @@ func newAssigneeStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AssigneeInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, AssigneeTable, AssigneeColumn),
+	)
+}
+func newCreatedByStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CreatedByInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, CreatedByTable, CreatedByColumn),
 	)
 }
 func newCommentsStep() *sqlgraph.Step {

@@ -25,6 +25,11 @@ type ProjectScope struct {
 	MembershipID *uuid.UUID
 }
 
+type TaskScope struct {
+	TenantID     uuid.UUID
+	MembershipID *uuid.UUID
+}
+
 func New(client *ent.Client) *Authorizer {
 	return &Authorizer{client: client}
 }
@@ -96,32 +101,44 @@ func (a *Authorizer) ProjectScopeFor(ctx context.Context, principal dto.Principa
 }
 
 func (a *Authorizer) TasksFor(ctx context.Context, principal dto.Principal) (*ent.TaskQuery, error) {
-	tenantID, err := tenantContext(principal)
-	if err != nil {
-		return nil, err
-	}
-	member, err := a.activeMembership(ctx, principal, tenantID)
+	scope, err := a.TaskScopeFor(ctx, principal)
 	if err != nil {
 		return nil, err
 	}
 	query := a.client.Task.Query().Where(
-		task.TenantIDEQ(tenantID),
-		task.HasProjectWith(project.TenantIDEQ(tenantID)),
+		task.TenantIDEQ(scope.TenantID),
+		task.HasProjectWith(project.TenantIDEQ(scope.TenantID)),
 	)
-	switch principal.Role {
-	case auth.RoleOrganizationAdmin, auth.RoleProjectManager:
-		return query, nil
-	case auth.RoleTeamMember:
-		return query.Where(
-			task.AssignedMembershipIDEQ(member.ID),
+	if scope.MembershipID != nil {
+		query = query.Where(
+			task.AssignedMembershipIDEQ(*scope.MembershipID),
 			task.HasProjectWith(project.HasProjectMembersWith(
-				projectmember.TenantIDEQ(tenantID),
-				projectmember.MembershipIDEQ(member.ID),
+				projectmember.TenantIDEQ(scope.TenantID),
+				projectmember.MembershipIDEQ(*scope.MembershipID),
 				projectmember.StatusEQ(projectmember.StatusACTIVE),
 			)),
-		), nil
+		)
+	}
+	return query, nil
+}
+
+func (a *Authorizer) TaskScopeFor(ctx context.Context, principal dto.Principal) (TaskScope, error) {
+	tenantID, err := tenantContext(principal)
+	if err != nil {
+		return TaskScope{}, err
+	}
+	member, err := a.activeMembership(ctx, principal, tenantID)
+	if err != nil {
+		return TaskScope{}, err
+	}
+	switch principal.Role {
+	case auth.RoleOrganizationAdmin, auth.RoleProjectManager:
+		return TaskScope{TenantID: tenantID}, nil
+	case auth.RoleTeamMember:
+		membershipID := member.ID
+		return TaskScope{TenantID: tenantID, MembershipID: &membershipID}, nil
 	default:
-		return nil, auth.ErrForbidden
+		return TaskScope{}, auth.ErrForbidden
 	}
 }
 

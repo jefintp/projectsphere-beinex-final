@@ -39,6 +39,7 @@ func (Membership) Edges() []ent.Edge {
 		edge.To("project_members", ProjectMember.Type),
 		edge.To("created_projects", Project.Type).Annotations(entsql.OnDelete(entsql.Restrict)),
 		edge.To("assigned_tasks", Task.Type),
+		edge.To("created_tasks", Task.Type).Annotations(entsql.OnDelete(entsql.Restrict)),
 		edge.To("comments", Comment.Type),
 		edge.To("attachments", Attachment.Type),
 		edge.To("notifications", Notification.Type),

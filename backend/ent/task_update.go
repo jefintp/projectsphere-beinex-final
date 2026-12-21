@@ -170,6 +170,26 @@ func (_u *TaskUpdate) ClearAssignedMembershipID() *TaskUpdate {
 	return _u
 }
 
+// SetCreatedByMembershipID sets the "created_by_membership_id" field.
+func (_u *TaskUpdate) SetCreatedByMembershipID(v uuid.UUID) *TaskUpdate {
+	_u.mutation.SetCreatedByMembershipID(v)
+	return _u
+}
+
+// SetNillableCreatedByMembershipID sets the "created_by_membership_id" field if the given value is not nil.
+func (_u *TaskUpdate) SetNillableCreatedByMembershipID(v *uuid.UUID) *TaskUpdate {
+	if v != nil {
+		_u.SetCreatedByMembershipID(*v)
+	}
+	return _u
+}
+
+// ClearCreatedByMembershipID clears the value of the "created_by_membership_id" field.
+func (_u *TaskUpdate) ClearCreatedByMembershipID() *TaskUpdate {
+	_u.mutation.ClearCreatedByMembershipID()
+	return _u
+}
+
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_u *TaskUpdate) SetTenant(v *Tenant) *TaskUpdate {
 	return _u.SetTenantID(v.ID)
@@ -197,6 +217,25 @@ func (_u *TaskUpdate) SetNillableAssigneeID(id *uuid.UUID) *TaskUpdate {
 // SetAssignee sets the "assignee" edge to the Membership entity.
 func (_u *TaskUpdate) SetAssignee(v *Membership) *TaskUpdate {
 	return _u.SetAssigneeID(v.ID)
+}
+
+// SetCreatedByID sets the "created_by" edge to the Membership entity by ID.
+func (_u *TaskUpdate) SetCreatedByID(id uuid.UUID) *TaskUpdate {
+	_u.mutation.SetCreatedByID(id)
+	return _u
+}
+
+// SetNillableCreatedByID sets the "created_by" edge to the Membership entity by ID if the given value is not nil.
+func (_u *TaskUpdate) SetNillableCreatedByID(id *uuid.UUID) *TaskUpdate {
+	if id != nil {
+		_u = _u.SetCreatedByID(*id)
+	}
+	return _u
+}
+
+// SetCreatedBy sets the "created_by" edge to the Membership entity.
+func (_u *TaskUpdate) SetCreatedBy(v *Membership) *TaskUpdate {
+	return _u.SetCreatedByID(v.ID)
 }
 
 // AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
@@ -249,6 +288,12 @@ func (_u *TaskUpdate) ClearProject() *TaskUpdate {
 // ClearAssignee clears the "assignee" edge to the Membership entity.
 func (_u *TaskUpdate) ClearAssignee() *TaskUpdate {
 	_u.mutation.ClearAssignee()
+	return _u
+}
+
+// ClearCreatedBy clears the "created_by" edge to the Membership entity.
+func (_u *TaskUpdate) ClearCreatedBy() *TaskUpdate {
+	_u.mutation.ClearCreatedBy()
 	return _u
 }
 
@@ -469,6 +514,35 @@ func (_u *TaskUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Inverse: true,
 			Table:   task.AssigneeTable,
 			Columns: []string{task.AssigneeColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedByCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   task.CreatedByTable,
+			Columns: []string{task.CreatedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   task.CreatedByTable,
+			Columns: []string{task.CreatedByColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
@@ -725,6 +799,26 @@ func (_u *TaskUpdateOne) ClearAssignedMembershipID() *TaskUpdateOne {
 	return _u
 }
 
+// SetCreatedByMembershipID sets the "created_by_membership_id" field.
+func (_u *TaskUpdateOne) SetCreatedByMembershipID(v uuid.UUID) *TaskUpdateOne {
+	_u.mutation.SetCreatedByMembershipID(v)
+	return _u
+}
+
+// SetNillableCreatedByMembershipID sets the "created_by_membership_id" field if the given value is not nil.
+func (_u *TaskUpdateOne) SetNillableCreatedByMembershipID(v *uuid.UUID) *TaskUpdateOne {
+	if v != nil {
+		_u.SetCreatedByMembershipID(*v)
+	}
+	return _u
+}
+
+// ClearCreatedByMembershipID clears the value of the "created_by_membership_id" field.
+func (_u *TaskUpdateOne) ClearCreatedByMembershipID() *TaskUpdateOne {
+	_u.mutation.ClearCreatedByMembershipID()
+	return _u
+}
+
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_u *TaskUpdateOne) SetTenant(v *Tenant) *TaskUpdateOne {
 	return _u.SetTenantID(v.ID)
@@ -752,6 +846,25 @@ func (_u *TaskUpdateOne) SetNillableAssigneeID(id *uuid.UUID) *TaskUpdateOne {
 // SetAssignee sets the "assignee" edge to the Membership entity.
 func (_u *TaskUpdateOne) SetAssignee(v *Membership) *TaskUpdateOne {
 	return _u.SetAssigneeID(v.ID)
+}
+
+// SetCreatedByID sets the "created_by" edge to the Membership entity by ID.
+func (_u *TaskUpdateOne) SetCreatedByID(id uuid.UUID) *TaskUpdateOne {
+	_u.mutation.SetCreatedByID(id)
+	return _u
+}
+
+// SetNillableCreatedByID sets the "created_by" edge to the Membership entity by ID if the given value is not nil.
+func (_u *TaskUpdateOne) SetNillableCreatedByID(id *uuid.UUID) *TaskUpdateOne {
+	if id != nil {
+		_u = _u.SetCreatedByID(*id)
+	}
+	return _u
+}
+
+// SetCreatedBy sets the "created_by" edge to the Membership entity.
+func (_u *TaskUpdateOne) SetCreatedBy(v *Membership) *TaskUpdateOne {
+	return _u.SetCreatedByID(v.ID)
 }
 
 // AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
@@ -804,6 +917,12 @@ func (_u *TaskUpdateOne) ClearProject() *TaskUpdateOne {
 // ClearAssignee clears the "assignee" edge to the Membership entity.
 func (_u *TaskUpdateOne) ClearAssignee() *TaskUpdateOne {
 	_u.mutation.ClearAssignee()
+	return _u
+}
+
+// ClearCreatedBy clears the "created_by" edge to the Membership entity.
+func (_u *TaskUpdateOne) ClearCreatedBy() *TaskUpdateOne {
+	_u.mutation.ClearCreatedBy()
 	return _u
 }
 
@@ -1054,6 +1173,35 @@ func (_u *TaskUpdateOne) sqlSave(ctx context.Context) (_node *Task, err error) {
 			Inverse: true,
 			Table:   task.AssigneeTable,
 			Columns: []string{task.AssigneeColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedByCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   task.CreatedByTable,
+			Columns: []string{task.CreatedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   task.CreatedByTable,
+			Columns: []string{task.CreatedByColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
