@@ -22,6 +22,14 @@ src/app/
     auth/                Typed auth models and session/API service
     guards/              Authentication and role navigation guards
     interceptors/        Functional bearer-token interceptor
+  shared/
+    components/atoms/    Reusable button
+    components/molecules/Reusable reactive form field
+    models/              Shared API error contract
+    utils/               Safe API error presentation
+  layouts/
+    auth-layout/         Public authentication shell
+    dashboard-layout/    Responsive authenticated shell and role-filtered navigation
   features/
     admin/               Platform administration route scaffold
     auth/                Login route and reactive form
@@ -29,14 +37,17 @@ src/app/
     organization/        Organization route scaffold
     projects/            Projects route scaffold
     tasks/               Tasks route scaffold
-  layouts/
-    app-shell/           Responsive shell and role-filtered navigation
+    users/               User management route scaffold
+    notifications/       Notifications route scaffold
   app.config.ts
   app.routes.ts
 ```
 
 Feature routes are lazy-loaded. The guards and navigation improve the user experience only; backend authorization
 remains authoritative. Super Admin navigation does not include tenant projects or tasks.
+
+The development environment points to `http://localhost:8080`. Production builds use a relative API URL and expect
+the deployed frontend origin to reverse-proxy `/api/` requests to the backend.
 
 ## Authentication foundation
 

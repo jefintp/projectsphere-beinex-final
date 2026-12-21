@@ -9,13 +9,22 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [publicOnlyGuard],
-    loadChildren: () => import('./features/auth/auth.routes').then((route) => route.AUTH_ROUTES),
+    loadComponent: () =>
+      import('./layouts/auth-layout/auth-layout.component').then((component) => component.AuthLayoutComponent),
+    children: [
+      {
+        path: '',
+        loadChildren: () => import('./features/auth/auth.routes').then((route) => route.AUTH_ROUTES),
+      },
+    ],
   },
   {
     path: '',
     canActivate: [authGuard],
     loadComponent: () =>
-      import('./layouts/app-shell/app-shell.component').then((component) => component.AppShellComponent),
+      import('./layouts/dashboard-layout/dashboard-layout.component').then(
+        (component) => component.DashboardLayoutComponent,
+      ),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
@@ -42,6 +51,19 @@ export const routes: Routes = [
         data: { roles: ['ORGANIZATION_ADMIN'] satisfies UserRole[] },
         loadChildren: () =>
           import('./features/organization/organization.routes').then((route) => route.ORGANIZATION_ROUTES),
+      },
+      {
+        path: 'users',
+        canActivate: [roleGuard],
+        data: { roles: ['ORGANIZATION_ADMIN'] satisfies UserRole[] },
+        loadChildren: () => import('./features/users/users.routes').then((route) => route.USERS_ROUTES),
+      },
+      {
+        path: 'notifications',
+        canActivate: [roleGuard],
+        data: { roles: tenantRoles },
+        loadChildren: () =>
+          import('./features/notifications/notifications.routes').then((route) => route.NOTIFICATIONS_ROUTES),
       },
       {
         path: 'admin',

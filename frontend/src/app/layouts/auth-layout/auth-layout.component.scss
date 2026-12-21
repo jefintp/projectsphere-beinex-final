@@ -1,0 +1,8 @@
+.auth-layout {
+  align-items: center;
+  background: radial-gradient(ellipse at 12% 10%, var(--color-brand-glow), transparent 34rem), var(--color-canvas);
+  display: grid;
+  justify-items: center;
+  min-height: 100vh;
+  padding: var(--space-6);
+}

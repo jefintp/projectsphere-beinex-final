@@ -1,0 +1,16 @@
+<div class="form-field">
+  <label [for]="id()">{{ label() }}</label>
+  <input
+    [id]="id()"
+    [type]="type()"
+    [formControl]="control()"
+    [attr.autocomplete]="autocomplete() || null"
+    [attr.placeholder]="placeholder() || null"
+    [attr.aria-invalid]="control().touched && control().invalid"
+    [attr.aria-describedby]="control().touched && control().invalid ? id() + '-error' : null"
+    [required]="required()"
+  />
+  @if (control().touched && control().invalid) {
+    <p class="field-error" [id]="id() + '-error'">{{ errorMessage() }}</p>
+  }
+</div>

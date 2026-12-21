@@ -1,4 +1,4 @@
-<div class="app-shell">
+<div class="dashboard-layout">
   <header class="topbar">
     <a class="brand" routerLink="/dashboard" aria-label="ProjectSphere dashboard">
       <span class="brand-mark" aria-hidden="true">P</span>
@@ -18,7 +18,7 @@
         <span class="account-name">{{ auth.currentUser()?.name }}</span>
         <span class="account-role">{{ roleLabel() }}</span>
       </div>
-      <button class="sign-out" type="button" (click)="logout()">Sign out</button>
+      <app-button type="button" variant="secondary" (click)="logout()">Sign out</app-button>
     </div>
   </header>
 

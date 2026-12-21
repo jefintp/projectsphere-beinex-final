@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import type { UserRole } from '../../core/auth/auth.models';
+import { ButtonComponent } from '../../shared/components/atoms/button/button.component';
 
 interface NavigationItem {
   label: string;
@@ -19,17 +20,19 @@ const navigation: readonly NavigationItem[] = [
   { label: 'Projects', path: '/projects', roles: ['ORGANIZATION_ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'] },
   { label: 'Tasks', path: '/tasks', roles: ['ORGANIZATION_ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'] },
   { label: 'Organization', path: '/organization', roles: ['ORGANIZATION_ADMIN'] },
+  { label: 'Users', path: '/users', roles: ['ORGANIZATION_ADMIN'] },
+  { label: 'Notifications', path: '/notifications', roles: ['ORGANIZATION_ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'] },
   { label: 'Platform admin', path: '/admin', roles: ['SUPER_ADMIN'] },
 ];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
-  selector: 'app-shell',
-  styleUrl: './app-shell.component.scss',
-  templateUrl: './app-shell.component.html',
+  imports: [ButtonComponent, RouterLink, RouterLinkActive, RouterOutlet],
+  selector: 'app-dashboard-layout',
+  styleUrl: './dashboard-layout.component.scss',
+  templateUrl: './dashboard-layout.component.html',
 })
-export class AppShellComponent {
+export class DashboardLayoutComponent {
   protected readonly auth = inject(AuthService);
   protected readonly navigationOpen = signal(false);
   protected readonly logoutError = signal<string | null>(null);

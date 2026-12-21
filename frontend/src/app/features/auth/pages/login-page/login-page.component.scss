@@ -1,19 +1,10 @@
-.login-layout {
-  align-items: center;
-  background: radial-gradient(ellipse at 12% 10%, rgba(84, 106, 240, 0.12), transparent 34rem), var(--color-canvas);
-  display: flex;
-  justify-content: center;
-  min-height: 100vh;
-  padding: 1.5rem;
-}
-
 .login-card {
-  background: #fff;
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  box-shadow: 0 1.5rem 4rem rgba(30, 43, 82, 0.08);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-panel);
   max-width: 27rem;
-  padding: clamp(1.5rem, 5vw, 2.5rem);
+  padding: clamp(var(--space-6), 5vw, 2.5rem);
   width: 100%;
 }
 
@@ -23,15 +14,15 @@
   display: inline-flex;
   font-size: 1.05rem;
   font-weight: 750;
-  gap: 0.65rem;
+  gap: var(--space-3);
   text-decoration: none;
 }
 
 .brand-mark {
   align-items: center;
   background: var(--color-brand);
-  border-radius: 0.7rem;
-  color: #fff;
+  border-radius: var(--radius-md);
+  color: var(--color-on-brand);
   display: inline-flex;
   height: 2rem;
   justify-content: center;
@@ -39,7 +30,7 @@
 }
 
 .login-heading {
-  margin: 2.5rem 0 1.75rem;
+  margin: 2.5rem 0 var(--space-7);
 }
 
 .eyebrow {
@@ -47,7 +38,7 @@
   font-size: 0.72rem;
   font-weight: 750;
   letter-spacing: 0.1em;
-  margin: 0 0 0.65rem;
+  margin: 0 0 var(--space-2);
 }
 
 h1 {
@@ -65,61 +56,23 @@ h1 {
 }
 
 .description {
-  margin: 0.7rem 0 0;
+  margin: var(--space-3) 0 0;
 }
 
 form {
   display: grid;
-  gap: 0.55rem;
+  gap: var(--space-4);
 }
 
-label {
-  color: var(--color-ink);
-  font-size: 0.88rem;
-  font-weight: 650;
-  margin-top: 0.65rem;
-}
-
-input {
-  border: 1px solid var(--color-border);
-  border-radius: 0.55rem;
-  color: var(--color-ink);
-  min-height: 2.85rem;
-  padding: 0.65rem 0.8rem;
-  width: 100%;
-}
-
-input:focus {
-  border-color: var(--color-brand);
-  outline: 3px solid rgba(84, 106, 240, 0.14);
-}
-
-.field-error,
 .form-error {
-  color: #a52e26;
+  color: var(--color-error);
   font-size: 0.82rem;
   margin: 0;
-}
-
-.submit-button {
-  background: var(--color-brand);
-  border: 0;
-  border-radius: 0.55rem;
-  color: #fff;
-  cursor: pointer;
-  font-weight: 700;
-  margin-top: 0.8rem;
-  min-height: 2.9rem;
-}
-
-.submit-button:disabled {
-  cursor: wait;
-  opacity: 0.7;
 }
 
 .security-note {
   border-top: 1px solid var(--color-border);
   font-size: 0.78rem;
-  margin: 1.5rem 0 0;
-  padding-top: 1rem;
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-4);
 }

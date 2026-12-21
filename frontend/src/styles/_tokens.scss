@@ -1,0 +1,73 @@
+$brand: #4a5fe0;
+$brand-hover: #394ac2;
+$brand-strong: #3546b4;
+$brand-soft: #eef0ff;
+$canvas: #f7f8fc;
+$surface: #ffffff;
+$surface-hover: #f4f6fb;
+$border: #e4e7ef;
+$ink: #1c2540;
+$muted: #59647a;
+$on-brand: #ffffff;
+$success: #166534;
+$success-surface: #dcfce7;
+$warning: #854d0e;
+$warning-surface: #fef3c7;
+$error: #a52e26;
+$error-surface: #fff0ef;
+$information: #1e4f91;
+$information-surface: #e9f2ff;
+$font-family-sans:
+  Inter,
+  ui-sans-serif,
+  system-ui,
+  -apple-system,
+  BlinkMacSystemFont,
+  'Segoe UI',
+  sans-serif;
+
+:root {
+  color-scheme: light;
+  font-family: #{$font-family-sans};
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  --color-brand: #{$brand};
+  --color-brand-hover: #{$brand-hover};
+  --color-brand-strong: #{$brand-strong};
+  --color-brand-soft: #{$brand-soft};
+  --color-brand-glow: rgba(84, 106, 240, 0.12);
+  --color-canvas: #{$canvas};
+  --color-surface: #{$surface};
+  --color-surface-hover: #{$surface-hover};
+  --color-border: #{$border};
+  --color-ink: #{$ink};
+  --color-muted: #{$muted};
+  --color-on-brand: #{$on-brand};
+  --color-success: #{$success};
+  --color-success-surface: #{$success-surface};
+  --color-warning: #{$warning};
+  --color-warning-surface: #{$warning-surface};
+  --color-error: #{$error};
+  --color-error-surface: #{$error-surface};
+  --color-information: #{$information};
+  --color-information-surface: #{$information-surface};
+  --color-focus-ring: rgba(74, 95, 224, 0.45);
+  --color-focus-soft: rgba(74, 95, 224, 0.14);
+  --shadow-panel: 0 1.5rem 4rem rgba(30, 43, 82, 0.08);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+
+  --radius-sm: 0.55rem;
+  --radius-md: 0.7rem;
+  --radius-lg: 0.9rem;
+  --radius-xl: 1rem;
+  --motion-fast: 150ms ease;
+}

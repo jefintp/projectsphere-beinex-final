@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ButtonComponent } from '../../../../shared/components/atoms/button/button.component';
+import { FormFieldComponent } from '../../../../shared/components/molecules/form-field/form-field.component';
+import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ButtonComponent, FormFieldComponent, ReactiveFormsModule, RouterLink],
   selector: 'app-login-page',
   styleUrl: './login-page.component.scss',
   templateUrl: './login-page.component.html',
@@ -47,11 +49,6 @@ export class LoginPageComponent {
   }
 
   private showError(error: unknown): void {
-    if (error instanceof HttpErrorResponse && error.status === 401) {
-      this.errorMessage.set('Email or password is incorrect.');
-      return;
-    }
-
-    this.errorMessage.set('Could not sign in. Check your connection and try again.');
+    this.errorMessage.set(getApiErrorMessage(error, { unauthorizedMessage: 'Email or password is incorrect.' }));
   }
 }
