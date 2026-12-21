@@ -1,0 +1,47 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" routerLink="/dashboard" aria-label="ProjectSphere dashboard">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span>ProjectSphere</span>
+    </a>
+    <button
+      class="menu-toggle"
+      type="button"
+      [attr.aria-expanded]="navigationOpen()"
+      aria-controls="primary-navigation"
+      (click)="toggleNavigation()"
+    >
+      Menu
+    </button>
+    <div class="account">
+      <div class="account-copy">
+        <span class="account-name">{{ auth.currentUser()?.name }}</span>
+        <span class="account-role">{{ roleLabel() }}</span>
+      </div>
+      <button class="sign-out" type="button" (click)="logout()">Sign out</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <nav
+      id="primary-navigation"
+      class="sidebar"
+      [class.sidebar-open]="navigationOpen()"
+      aria-label="Primary navigation"
+    >
+      <p class="nav-caption">WORKSPACE</p>
+      @for (item of navigationItems(); track item.path) {
+        <a class="nav-link" [routerLink]="item.path" routerLinkActive="nav-link-active" (click)="closeNavigation()">
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+
+    <main class="main-content">
+      @if (logoutError()) {
+        <p class="notice notice-error" role="alert">{{ logoutError() }}</p>
+      }
+      <router-outlet />
+    </main>
+  </div>
+</div>

@@ -1,0 +1,169 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.topbar {
+  align-items: center;
+  background: #fff;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  min-height: 4.5rem;
+  padding: 0 2rem;
+}
+
+.brand,
+.account {
+  align-items: center;
+  display: flex;
+}
+
+.brand {
+  color: var(--color-ink);
+  font-size: 1.05rem;
+  font-weight: 750;
+  gap: 0.65rem;
+  text-decoration: none;
+}
+
+.brand-mark {
+  align-items: center;
+  background: var(--color-brand);
+  border-radius: 0.7rem;
+  color: #fff;
+  display: inline-flex;
+  height: 2rem;
+  justify-content: center;
+  width: 2rem;
+}
+
+.account {
+  gap: 1rem;
+}
+
+.account-copy {
+  display: grid;
+  gap: 0.15rem;
+  text-align: right;
+}
+
+.account-name {
+  color: var(--color-ink);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.account-role,
+.nav-caption {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.sign-out,
+.menu-toggle {
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 0.55rem;
+  color: var(--color-ink);
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.55rem 0.8rem;
+}
+
+.menu-toggle {
+  display: none;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: calc(100vh - 4.5rem);
+}
+
+.sidebar {
+  background: #fff;
+  border-right: 1px solid var(--color-border);
+  padding: 1.75rem 1rem;
+}
+
+.nav-caption {
+  margin: 0 0 0.8rem 0.75rem;
+}
+
+.nav-link {
+  border-radius: 0.55rem;
+  color: var(--color-muted);
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 550;
+  margin: 0.2rem 0;
+  padding: 0.75rem;
+  text-decoration: none;
+}
+
+.nav-link:hover,
+.nav-link-active {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+}
+
+.main-content {
+  margin: 0 auto;
+  max-width: 90rem;
+  padding: clamp(1.25rem, 3vw, 3rem);
+  width: 100%;
+}
+
+.notice {
+  border-radius: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+}
+
+.notice-error {
+  background: #fff0ef;
+  color: #a52e26;
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    min-height: 4rem;
+    padding: 0 1rem;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+  }
+
+  .account-copy {
+    display: none;
+  }
+
+  .workspace {
+    display: block;
+    min-height: calc(100vh - 4rem);
+  }
+
+  .sidebar {
+    border-bottom: 1px solid var(--color-border);
+    border-right: 0;
+    display: none;
+    padding: 0.75rem 1rem;
+  }
+
+  .sidebar-open {
+    display: block;
+  }
+
+  .main-content {
+    padding: 1.25rem 1rem;
+  }
+}
