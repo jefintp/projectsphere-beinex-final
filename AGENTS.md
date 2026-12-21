@@ -302,3 +302,17 @@ When time is constrained, prioritize in this order:
 10. Docker, GitHub Actions, documentation, screenshots, and demo.
 
 Prefer a smaller, secure, working end-to-end feature set over many incomplete screens. Do not silently omit a required feature; document any simplification or incomplete item honestly.
+
+## UI Design System & Visual Standards
+
+- Maintain a consistent visual identity throughout ProjectSphere.
+- Use a centralized colour palette defined in global SCSS design tokens.
+- Never hardcode arbitrary colours inside individual components.
+- Use semantic colour tokens for success, warning, error and information states.
+- Maintain consistent typography, spacing, border radius, shadows and component styling.
+- Use consistent hover, focus, active and disabled states.
+- Ensure sufficient colour contrast and keyboard accessibility.
+- Prefer reusable design tokens over duplicated styles.
+- Keep the UI clean, modern, professional and suitable for an enterprise SaaS application.
+- All new components must follow the existing design system.
+- Do not introduce new colours without checking existing design tokens.
