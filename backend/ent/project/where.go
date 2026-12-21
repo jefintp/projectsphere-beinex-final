@@ -81,6 +81,11 @@ func Description(v string) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldDescription, v))
 }
 
+// CreatedByMembershipID applies equality check predicate on the "created_by_membership_id" field. It's identical to CreatedByMembershipIDEQ.
+func CreatedByMembershipID(v uuid.UUID) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldCreatedByMembershipID, v))
+}
+
 // StartDate applies equality check predicate on the "start_date" field. It's identical to StartDateEQ.
 func StartDate(v time.Time) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldStartDate, v))
@@ -331,6 +336,36 @@ func DescriptionContainsFold(v string) predicate.Project {
 	return predicate.Project(sql.FieldContainsFold(FieldDescription, v))
 }
 
+// CreatedByMembershipIDEQ applies the EQ predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDEQ(v uuid.UUID) predicate.Project {
+	return predicate.Project(sql.FieldEQ(FieldCreatedByMembershipID, v))
+}
+
+// CreatedByMembershipIDNEQ applies the NEQ predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDNEQ(v uuid.UUID) predicate.Project {
+	return predicate.Project(sql.FieldNEQ(FieldCreatedByMembershipID, v))
+}
+
+// CreatedByMembershipIDIn applies the In predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDIn(vs ...uuid.UUID) predicate.Project {
+	return predicate.Project(sql.FieldIn(FieldCreatedByMembershipID, vs...))
+}
+
+// CreatedByMembershipIDNotIn applies the NotIn predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDNotIn(vs ...uuid.UUID) predicate.Project {
+	return predicate.Project(sql.FieldNotIn(FieldCreatedByMembershipID, vs...))
+}
+
+// CreatedByMembershipIDIsNil applies the IsNil predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDIsNil() predicate.Project {
+	return predicate.Project(sql.FieldIsNull(FieldCreatedByMembershipID))
+}
+
+// CreatedByMembershipIDNotNil applies the NotNil predicate on the "created_by_membership_id" field.
+func CreatedByMembershipIDNotNil() predicate.Project {
+	return predicate.Project(sql.FieldNotNull(FieldCreatedByMembershipID))
+}
+
 // StatusEQ applies the EQ predicate on the "status" field.
 func StatusEQ(v Status) predicate.Project {
 	return predicate.Project(sql.FieldEQ(FieldStatus, v))
@@ -466,6 +501,29 @@ func HasTenant() predicate.Project {
 func HasTenantWith(preds ...predicate.Tenant) predicate.Project {
 	return predicate.Project(func(s *sql.Selector) {
 		step := newTenantStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCreatedBy applies the HasEdge predicate on the "created_by" edge.
+func HasCreatedBy() predicate.Project {
+	return predicate.Project(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, CreatedByTable, CreatedByColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCreatedByWith applies the HasEdge predicate on the "created_by" edge with a given conditions (other predicates).
+func HasCreatedByWith(preds ...predicate.Membership) predicate.Project {
+	return predicate.Project(func(s *sql.Selector) {
+		step := newCreatedByStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

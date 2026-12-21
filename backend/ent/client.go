@@ -1179,6 +1179,22 @@ func (c *MembershipClient) QueryProjectMembers(_m *Membership) *ProjectMemberQue
 	return query
 }
 
+// QueryCreatedProjects queries the created_projects edge of a Membership.
+func (c *MembershipClient) QueryCreatedProjects(_m *Membership) *ProjectQuery {
+	query := (&ProjectClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(membership.Table, membership.FieldID, id),
+			sqlgraph.To(project.Table, project.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, membership.CreatedProjectsTable, membership.CreatedProjectsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryAssignedTasks queries the assigned_tasks edge of a Membership.
 func (c *MembershipClient) QueryAssignedTasks(_m *Membership) *TaskQuery {
 	query := (&TaskClient{config: c.config}).Query()
@@ -1715,6 +1731,22 @@ func (c *ProjectClient) QueryTenant(_m *Project) *TenantQuery {
 			sqlgraph.From(project.Table, project.FieldID, id),
 			sqlgraph.To(tenant.Table, tenant.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, project.TenantTable, project.TenantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCreatedBy queries the created_by edge of a Project.
+func (c *ProjectClient) QueryCreatedBy(_m *Project) *MembershipQuery {
+	query := (&MembershipClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(project.Table, project.FieldID, id),
+			sqlgraph.To(membership.Table, membership.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, project.CreatedByTable, project.CreatedByColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil

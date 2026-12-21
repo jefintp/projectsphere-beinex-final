@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/projectmember"
 	"projectsphere/backend/ent/task"
@@ -78,6 +79,20 @@ func (_c *ProjectCreate) SetNillableDescription(v *string) *ProjectCreate {
 	return _c
 }
 
+// SetCreatedByMembershipID sets the "created_by_membership_id" field.
+func (_c *ProjectCreate) SetCreatedByMembershipID(v uuid.UUID) *ProjectCreate {
+	_c.mutation.SetCreatedByMembershipID(v)
+	return _c
+}
+
+// SetNillableCreatedByMembershipID sets the "created_by_membership_id" field if the given value is not nil.
+func (_c *ProjectCreate) SetNillableCreatedByMembershipID(v *uuid.UUID) *ProjectCreate {
+	if v != nil {
+		_c.SetCreatedByMembershipID(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *ProjectCreate) SetStatus(v project.Status) *ProjectCreate {
 	_c.mutation.SetStatus(v)
@@ -137,6 +152,25 @@ func (_c *ProjectCreate) SetNillableID(v *uuid.UUID) *ProjectCreate {
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_c *ProjectCreate) SetTenant(v *Tenant) *ProjectCreate {
 	return _c.SetTenantID(v.ID)
+}
+
+// SetCreatedByID sets the "created_by" edge to the Membership entity by ID.
+func (_c *ProjectCreate) SetCreatedByID(id uuid.UUID) *ProjectCreate {
+	_c.mutation.SetCreatedByID(id)
+	return _c
+}
+
+// SetNillableCreatedByID sets the "created_by" edge to the Membership entity by ID if the given value is not nil.
+func (_c *ProjectCreate) SetNillableCreatedByID(id *uuid.UUID) *ProjectCreate {
+	if id != nil {
+		_c = _c.SetCreatedByID(*id)
+	}
+	return _c
+}
+
+// SetCreatedBy sets the "created_by" edge to the Membership entity.
+func (_c *ProjectCreate) SetCreatedBy(v *Membership) *ProjectCreate {
+	return _c.SetCreatedByID(v.ID)
 }
 
 // AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by IDs.
@@ -330,6 +364,23 @@ func (_c *ProjectCreate) createSpec() (*Project, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.TenantID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CreatedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.CreatedByTable,
+			Columns: []string{project.CreatedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CreatedByMembershipID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.ProjectMembersIDs(); len(nodes) > 0 {

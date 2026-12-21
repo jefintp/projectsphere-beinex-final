@@ -1,0 +1,40 @@
+package dto
+
+import "testing"
+
+func TestCreateProjectRequestValidatesDateOrderAndFormat(t *testing.T) {
+	start := "2026-03-10"
+	end := "2026-03-09"
+	request := CreateProjectRequest{Name: "Migration", StartDate: &start, EndDate: &end}
+	if err := request.Validate(); err == nil {
+		t.Fatal("request with end date before start date was accepted")
+	}
+
+	end = "10/03/2026"
+	if err := request.Validate(); err == nil {
+		t.Fatal("request with a non-ISO date was accepted")
+	}
+
+	end = "2026-03-15"
+	if err := request.Validate(); err != nil {
+		t.Fatalf("valid project request was rejected: %v", err)
+	}
+}
+
+func TestProjectListQueryRejectsUnsupportedSortingAndPagination(t *testing.T) {
+	query := ProjectListQuery{
+		SortBy:    "tenant_id; DROP TABLE projects",
+		SortOrder: "asc",
+		Page:      1,
+		PageSize:  DefaultPageSize,
+	}
+	if err := query.Validate(); err == nil {
+		t.Fatal("unsupported sort field was accepted")
+	}
+
+	query.SortBy = "name"
+	query.PageSize = MaxPageSize + 1
+	if err := query.Validate(); err == nil {
+		t.Fatal("unbounded page size was accepted")
+	}
+}

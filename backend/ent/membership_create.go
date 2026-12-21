@@ -11,6 +11,7 @@ import (
 	"projectsphere/backend/ent/comment"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/notification"
+	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/projectmember"
 	"projectsphere/backend/ent/role"
 	"projectsphere/backend/ent/task"
@@ -146,6 +147,21 @@ func (_c *MembershipCreate) AddProjectMembers(v ...*ProjectMember) *MembershipCr
 		ids[i] = v[i].ID
 	}
 	return _c.AddProjectMemberIDs(ids...)
+}
+
+// AddCreatedProjectIDs adds the "created_projects" edge to the Project entity by IDs.
+func (_c *MembershipCreate) AddCreatedProjectIDs(ids ...uuid.UUID) *MembershipCreate {
+	_c.mutation.AddCreatedProjectIDs(ids...)
+	return _c
+}
+
+// AddCreatedProjects adds the "created_projects" edges to the Project entity.
+func (_c *MembershipCreate) AddCreatedProjects(v ...*Project) *MembershipCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCreatedProjectIDs(ids...)
 }
 
 // AddAssignedTaskIDs adds the "assigned_tasks" edge to the Task entity by IDs.
@@ -428,6 +444,22 @@ func (_c *MembershipCreate) createSpec() (*Membership, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CreatedProjectsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   membership.CreatedProjectsTable,
+			Columns: []string{membership.CreatedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

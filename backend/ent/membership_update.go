@@ -12,6 +12,7 @@ import (
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/notification"
 	"projectsphere/backend/ent/predicate"
+	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/projectmember"
 	"projectsphere/backend/ent/role"
 	"projectsphere/backend/ent/task"
@@ -144,6 +145,21 @@ func (_u *MembershipUpdate) AddProjectMembers(v ...*ProjectMember) *MembershipUp
 	return _u.AddProjectMemberIDs(ids...)
 }
 
+// AddCreatedProjectIDs adds the "created_projects" edge to the Project entity by IDs.
+func (_u *MembershipUpdate) AddCreatedProjectIDs(ids ...uuid.UUID) *MembershipUpdate {
+	_u.mutation.AddCreatedProjectIDs(ids...)
+	return _u
+}
+
+// AddCreatedProjects adds the "created_projects" edges to the Project entity.
+func (_u *MembershipUpdate) AddCreatedProjects(v ...*Project) *MembershipUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCreatedProjectIDs(ids...)
+}
+
 // AddAssignedTaskIDs adds the "assigned_tasks" edge to the Task entity by IDs.
 func (_u *MembershipUpdate) AddAssignedTaskIDs(ids ...uuid.UUID) *MembershipUpdate {
 	_u.mutation.AddAssignedTaskIDs(ids...)
@@ -261,6 +277,27 @@ func (_u *MembershipUpdate) RemoveProjectMembers(v ...*ProjectMember) *Membershi
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveProjectMemberIDs(ids...)
+}
+
+// ClearCreatedProjects clears all "created_projects" edges to the Project entity.
+func (_u *MembershipUpdate) ClearCreatedProjects() *MembershipUpdate {
+	_u.mutation.ClearCreatedProjects()
+	return _u
+}
+
+// RemoveCreatedProjectIDs removes the "created_projects" edge to Project entities by IDs.
+func (_u *MembershipUpdate) RemoveCreatedProjectIDs(ids ...uuid.UUID) *MembershipUpdate {
+	_u.mutation.RemoveCreatedProjectIDs(ids...)
+	return _u
+}
+
+// RemoveCreatedProjects removes "created_projects" edges to Project entities.
+func (_u *MembershipUpdate) RemoveCreatedProjects(v ...*Project) *MembershipUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCreatedProjectIDs(ids...)
 }
 
 // ClearAssignedTasks clears all "assigned_tasks" edges to the Task entity.
@@ -569,6 +606,51 @@ func (_u *MembershipUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedProjectsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   membership.CreatedProjectsTable,
+			Columns: []string{membership.CreatedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCreatedProjectsIDs(); len(nodes) > 0 && !_u.mutation.CreatedProjectsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   membership.CreatedProjectsTable,
+			Columns: []string{membership.CreatedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedProjectsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   membership.CreatedProjectsTable,
+			Columns: []string{membership.CreatedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -927,6 +1009,21 @@ func (_u *MembershipUpdateOne) AddProjectMembers(v ...*ProjectMember) *Membershi
 	return _u.AddProjectMemberIDs(ids...)
 }
 
+// AddCreatedProjectIDs adds the "created_projects" edge to the Project entity by IDs.
+func (_u *MembershipUpdateOne) AddCreatedProjectIDs(ids ...uuid.UUID) *MembershipUpdateOne {
+	_u.mutation.AddCreatedProjectIDs(ids...)
+	return _u
+}
+
+// AddCreatedProjects adds the "created_projects" edges to the Project entity.
+func (_u *MembershipUpdateOne) AddCreatedProjects(v ...*Project) *MembershipUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCreatedProjectIDs(ids...)
+}
+
 // AddAssignedTaskIDs adds the "assigned_tasks" edge to the Task entity by IDs.
 func (_u *MembershipUpdateOne) AddAssignedTaskIDs(ids ...uuid.UUID) *MembershipUpdateOne {
 	_u.mutation.AddAssignedTaskIDs(ids...)
@@ -1044,6 +1141,27 @@ func (_u *MembershipUpdateOne) RemoveProjectMembers(v ...*ProjectMember) *Member
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveProjectMemberIDs(ids...)
+}
+
+// ClearCreatedProjects clears all "created_projects" edges to the Project entity.
+func (_u *MembershipUpdateOne) ClearCreatedProjects() *MembershipUpdateOne {
+	_u.mutation.ClearCreatedProjects()
+	return _u
+}
+
+// RemoveCreatedProjectIDs removes the "created_projects" edge to Project entities by IDs.
+func (_u *MembershipUpdateOne) RemoveCreatedProjectIDs(ids ...uuid.UUID) *MembershipUpdateOne {
+	_u.mutation.RemoveCreatedProjectIDs(ids...)
+	return _u
+}
+
+// RemoveCreatedProjects removes "created_projects" edges to Project entities.
+func (_u *MembershipUpdateOne) RemoveCreatedProjects(v ...*Project) *MembershipUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCreatedProjectIDs(ids...)
 }
 
 // ClearAssignedTasks clears all "assigned_tasks" edges to the Task entity.
@@ -1382,6 +1500,51 @@ func (_u *MembershipUpdateOne) sqlSave(ctx context.Context) (_node *Membership, 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedProjectsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   membership.CreatedProjectsTable,
+			Columns: []string{membership.CreatedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCreatedProjectsIDs(); len(nodes) > 0 && !_u.mutation.CreatedProjectsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   membership.CreatedProjectsTable,
+			Columns: []string{membership.CreatedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedProjectsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   membership.CreatedProjectsTable,
+			Columns: []string{membership.CreatedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

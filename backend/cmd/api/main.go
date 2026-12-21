@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"projectsphere/backend/internal/auth/authorization"
 	"projectsphere/backend/internal/auth/handler"
 	"projectsphere/backend/internal/auth/repository"
 	"projectsphere/backend/internal/auth/routes"
@@ -24,6 +25,10 @@ import (
 	organizationRepository "projectsphere/backend/internal/organization/repository"
 	organizationRoutes "projectsphere/backend/internal/organization/routes"
 	organizationService "projectsphere/backend/internal/organization/service"
+	projectHandler "projectsphere/backend/internal/projects/handler"
+	projectRepository "projectsphere/backend/internal/projects/repository"
+	projectRoutes "projectsphere/backend/internal/projects/routes"
+	projectService "projectsphere/backend/internal/projects/service"
 )
 
 func main() {
@@ -67,14 +72,18 @@ func run() (runErr error) {
 	}
 	authService := service.New(repository.New(db.Client), tokenManager)
 	authHandler := handler.New(authService)
+	projectAuthorizer := authorization.New(db.Client)
 	orgService := organizationService.New(organizationRepository.New(db.Client))
 	orgHandler := organizationHandler.New(orgService)
+	projectAPIService := projectService.New(projectRepository.New(db.Client), projectAuthorizer)
+	projectAPIHandler := projectHandler.New(projectAPIService)
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.Use(gin.Recovery())
 	routes.RegisterAuth(router, authHandler, authService)
 	organizationRoutes.Register(router, orgHandler, authService)
+	projectRoutes.Register(router, projectAPIHandler, authService, projectAuthorizer)
 
 	address := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
 	if address == "" {

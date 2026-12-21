@@ -3101,41 +3101,44 @@ func (m *CommentMutation) ResetEdge(name string) error {
 // MembershipMutation represents an operation that mutates the Membership nodes in the graph.
 type MembershipMutation struct {
 	config
-	op                     Op
-	typ                    string
-	id                     *uuid.UUID
-	created_at             *time.Time
-	updated_at             *time.Time
-	status                 *membership.Status
-	joined_at              *time.Time
-	clearedFields          map[string]struct{}
-	tenant                 *uuid.UUID
-	clearedtenant          bool
-	user                   *uuid.UUID
-	cleareduser            bool
-	role                   *uuid.UUID
-	clearedrole            bool
-	project_members        map[uuid.UUID]struct{}
-	removedproject_members map[uuid.UUID]struct{}
-	clearedproject_members bool
-	assigned_tasks         map[uuid.UUID]struct{}
-	removedassigned_tasks  map[uuid.UUID]struct{}
-	clearedassigned_tasks  bool
-	comments               map[uuid.UUID]struct{}
-	removedcomments        map[uuid.UUID]struct{}
-	clearedcomments        bool
-	attachments            map[uuid.UUID]struct{}
-	removedattachments     map[uuid.UUID]struct{}
-	clearedattachments     bool
-	notifications          map[uuid.UUID]struct{}
-	removednotifications   map[uuid.UUID]struct{}
-	clearednotifications   bool
-	audit_logs             map[uuid.UUID]struct{}
-	removedaudit_logs      map[uuid.UUID]struct{}
-	clearedaudit_logs      bool
-	done                   bool
-	oldValue               func(context.Context) (*Membership, error)
-	predicates             []predicate.Membership
+	op                      Op
+	typ                     string
+	id                      *uuid.UUID
+	created_at              *time.Time
+	updated_at              *time.Time
+	status                  *membership.Status
+	joined_at               *time.Time
+	clearedFields           map[string]struct{}
+	tenant                  *uuid.UUID
+	clearedtenant           bool
+	user                    *uuid.UUID
+	cleareduser             bool
+	role                    *uuid.UUID
+	clearedrole             bool
+	project_members         map[uuid.UUID]struct{}
+	removedproject_members  map[uuid.UUID]struct{}
+	clearedproject_members  bool
+	created_projects        map[uuid.UUID]struct{}
+	removedcreated_projects map[uuid.UUID]struct{}
+	clearedcreated_projects bool
+	assigned_tasks          map[uuid.UUID]struct{}
+	removedassigned_tasks   map[uuid.UUID]struct{}
+	clearedassigned_tasks   bool
+	comments                map[uuid.UUID]struct{}
+	removedcomments         map[uuid.UUID]struct{}
+	clearedcomments         bool
+	attachments             map[uuid.UUID]struct{}
+	removedattachments      map[uuid.UUID]struct{}
+	clearedattachments      bool
+	notifications           map[uuid.UUID]struct{}
+	removednotifications    map[uuid.UUID]struct{}
+	clearednotifications    bool
+	audit_logs              map[uuid.UUID]struct{}
+	removedaudit_logs       map[uuid.UUID]struct{}
+	clearedaudit_logs       bool
+	done                    bool
+	oldValue                func(context.Context) (*Membership, error)
+	predicates              []predicate.Membership
 }
 
 var _ ent.Mutation = (*MembershipMutation)(nil)
@@ -3627,6 +3630,60 @@ func (m *MembershipMutation) ResetProjectMembers() {
 	m.project_members = nil
 	m.clearedproject_members = false
 	m.removedproject_members = nil
+}
+
+// AddCreatedProjectIDs adds the "created_projects" edge to the Project entity by ids.
+func (m *MembershipMutation) AddCreatedProjectIDs(ids ...uuid.UUID) {
+	if m.created_projects == nil {
+		m.created_projects = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.created_projects[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCreatedProjects clears the "created_projects" edge to the Project entity.
+func (m *MembershipMutation) ClearCreatedProjects() {
+	m.clearedcreated_projects = true
+}
+
+// CreatedProjectsCleared reports if the "created_projects" edge to the Project entity was cleared.
+func (m *MembershipMutation) CreatedProjectsCleared() bool {
+	return m.clearedcreated_projects
+}
+
+// RemoveCreatedProjectIDs removes the "created_projects" edge to the Project entity by IDs.
+func (m *MembershipMutation) RemoveCreatedProjectIDs(ids ...uuid.UUID) {
+	if m.removedcreated_projects == nil {
+		m.removedcreated_projects = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.created_projects, ids[i])
+		m.removedcreated_projects[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCreatedProjects returns the removed IDs of the "created_projects" edge to the Project entity.
+func (m *MembershipMutation) RemovedCreatedProjectsIDs() (ids []uuid.UUID) {
+	for id := range m.removedcreated_projects {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CreatedProjectsIDs returns the "created_projects" edge IDs in the mutation.
+func (m *MembershipMutation) CreatedProjectsIDs() (ids []uuid.UUID) {
+	for id := range m.created_projects {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCreatedProjects resets all changes to the "created_projects" edge.
+func (m *MembershipMutation) ResetCreatedProjects() {
+	m.created_projects = nil
+	m.clearedcreated_projects = false
+	m.removedcreated_projects = nil
 }
 
 // AddAssignedTaskIDs adds the "assigned_tasks" edge to the Task entity by ids.
@@ -4134,7 +4191,7 @@ func (m *MembershipMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *MembershipMutation) AddedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.tenant != nil {
 		edges = append(edges, membership.EdgeTenant)
 	}
@@ -4146,6 +4203,9 @@ func (m *MembershipMutation) AddedEdges() []string {
 	}
 	if m.project_members != nil {
 		edges = append(edges, membership.EdgeProjectMembers)
+	}
+	if m.created_projects != nil {
+		edges = append(edges, membership.EdgeCreatedProjects)
 	}
 	if m.assigned_tasks != nil {
 		edges = append(edges, membership.EdgeAssignedTasks)
@@ -4187,6 +4247,12 @@ func (m *MembershipMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case membership.EdgeCreatedProjects:
+		ids := make([]ent.Value, 0, len(m.created_projects))
+		for id := range m.created_projects {
+			ids = append(ids, id)
+		}
+		return ids
 	case membership.EdgeAssignedTasks:
 		ids := make([]ent.Value, 0, len(m.assigned_tasks))
 		for id := range m.assigned_tasks {
@@ -4223,9 +4289,12 @@ func (m *MembershipMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *MembershipMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.removedproject_members != nil {
 		edges = append(edges, membership.EdgeProjectMembers)
+	}
+	if m.removedcreated_projects != nil {
+		edges = append(edges, membership.EdgeCreatedProjects)
 	}
 	if m.removedassigned_tasks != nil {
 		edges = append(edges, membership.EdgeAssignedTasks)
@@ -4252,6 +4321,12 @@ func (m *MembershipMutation) RemovedIDs(name string) []ent.Value {
 	case membership.EdgeProjectMembers:
 		ids := make([]ent.Value, 0, len(m.removedproject_members))
 		for id := range m.removedproject_members {
+			ids = append(ids, id)
+		}
+		return ids
+	case membership.EdgeCreatedProjects:
+		ids := make([]ent.Value, 0, len(m.removedcreated_projects))
+		for id := range m.removedcreated_projects {
 			ids = append(ids, id)
 		}
 		return ids
@@ -4291,7 +4366,7 @@ func (m *MembershipMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *MembershipMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.clearedtenant {
 		edges = append(edges, membership.EdgeTenant)
 	}
@@ -4303,6 +4378,9 @@ func (m *MembershipMutation) ClearedEdges() []string {
 	}
 	if m.clearedproject_members {
 		edges = append(edges, membership.EdgeProjectMembers)
+	}
+	if m.clearedcreated_projects {
+		edges = append(edges, membership.EdgeCreatedProjects)
 	}
 	if m.clearedassigned_tasks {
 		edges = append(edges, membership.EdgeAssignedTasks)
@@ -4334,6 +4412,8 @@ func (m *MembershipMutation) EdgeCleared(name string) bool {
 		return m.clearedrole
 	case membership.EdgeProjectMembers:
 		return m.clearedproject_members
+	case membership.EdgeCreatedProjects:
+		return m.clearedcreated_projects
 	case membership.EdgeAssignedTasks:
 		return m.clearedassigned_tasks
 	case membership.EdgeComments:
@@ -4380,6 +4460,9 @@ func (m *MembershipMutation) ResetEdge(name string) error {
 		return nil
 	case membership.EdgeProjectMembers:
 		m.ResetProjectMembers()
+		return nil
+	case membership.EdgeCreatedProjects:
+		m.ResetCreatedProjects()
 		return nil
 	case membership.EdgeAssignedTasks:
 		m.ResetAssignedTasks()
@@ -5610,6 +5693,8 @@ type ProjectMutation struct {
 	clearedFields          map[string]struct{}
 	tenant                 *uuid.UUID
 	clearedtenant          bool
+	created_by             *uuid.UUID
+	clearedcreated_by      bool
 	project_members        map[uuid.UUID]struct{}
 	removedproject_members map[uuid.UUID]struct{}
 	clearedproject_members bool
@@ -5918,6 +6003,55 @@ func (m *ProjectMutation) ResetDescription() {
 	delete(m.clearedFields, project.FieldDescription)
 }
 
+// SetCreatedByMembershipID sets the "created_by_membership_id" field.
+func (m *ProjectMutation) SetCreatedByMembershipID(u uuid.UUID) {
+	m.created_by = &u
+}
+
+// CreatedByMembershipID returns the value of the "created_by_membership_id" field in the mutation.
+func (m *ProjectMutation) CreatedByMembershipID() (r uuid.UUID, exists bool) {
+	v := m.created_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedByMembershipID returns the old "created_by_membership_id" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldCreatedByMembershipID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedByMembershipID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedByMembershipID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedByMembershipID: %w", err)
+	}
+	return oldValue.CreatedByMembershipID, nil
+}
+
+// ClearCreatedByMembershipID clears the value of the "created_by_membership_id" field.
+func (m *ProjectMutation) ClearCreatedByMembershipID() {
+	m.created_by = nil
+	m.clearedFields[project.FieldCreatedByMembershipID] = struct{}{}
+}
+
+// CreatedByMembershipIDCleared returns if the "created_by_membership_id" field was cleared in this mutation.
+func (m *ProjectMutation) CreatedByMembershipIDCleared() bool {
+	_, ok := m.clearedFields[project.FieldCreatedByMembershipID]
+	return ok
+}
+
+// ResetCreatedByMembershipID resets all changes to the "created_by_membership_id" field.
+func (m *ProjectMutation) ResetCreatedByMembershipID() {
+	m.created_by = nil
+	delete(m.clearedFields, project.FieldCreatedByMembershipID)
+}
+
 // SetStatus sets the "status" field.
 func (m *ProjectMutation) SetStatus(pr project.Status) {
 	m.status = &pr
@@ -6079,6 +6213,46 @@ func (m *ProjectMutation) ResetTenant() {
 	m.clearedtenant = false
 }
 
+// SetCreatedByID sets the "created_by" edge to the Membership entity by id.
+func (m *ProjectMutation) SetCreatedByID(id uuid.UUID) {
+	m.created_by = &id
+}
+
+// ClearCreatedBy clears the "created_by" edge to the Membership entity.
+func (m *ProjectMutation) ClearCreatedBy() {
+	m.clearedcreated_by = true
+	m.clearedFields[project.FieldCreatedByMembershipID] = struct{}{}
+}
+
+// CreatedByCleared reports if the "created_by" edge to the Membership entity was cleared.
+func (m *ProjectMutation) CreatedByCleared() bool {
+	return m.CreatedByMembershipIDCleared() || m.clearedcreated_by
+}
+
+// CreatedByID returns the "created_by" edge ID in the mutation.
+func (m *ProjectMutation) CreatedByID() (id uuid.UUID, exists bool) {
+	if m.created_by != nil {
+		return *m.created_by, true
+	}
+	return
+}
+
+// CreatedByIDs returns the "created_by" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CreatedByID instead. It exists only for internal usage by the builders.
+func (m *ProjectMutation) CreatedByIDs() (ids []uuid.UUID) {
+	if id := m.created_by; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCreatedBy resets all changes to the "created_by" edge.
+func (m *ProjectMutation) ResetCreatedBy() {
+	m.created_by = nil
+	m.clearedcreated_by = false
+}
+
 // AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by ids.
 func (m *ProjectMutation) AddProjectMemberIDs(ids ...uuid.UUID) {
 	if m.project_members == nil {
@@ -6221,7 +6395,7 @@ func (m *ProjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.tenant != nil {
 		fields = append(fields, project.FieldTenantID)
 	}
@@ -6236,6 +6410,9 @@ func (m *ProjectMutation) Fields() []string {
 	}
 	if m.description != nil {
 		fields = append(fields, project.FieldDescription)
+	}
+	if m.created_by != nil {
+		fields = append(fields, project.FieldCreatedByMembershipID)
 	}
 	if m.status != nil {
 		fields = append(fields, project.FieldStatus)
@@ -6264,6 +6441,8 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case project.FieldDescription:
 		return m.Description()
+	case project.FieldCreatedByMembershipID:
+		return m.CreatedByMembershipID()
 	case project.FieldStatus:
 		return m.Status()
 	case project.FieldStartDate:
@@ -6289,6 +6468,8 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldName(ctx)
 	case project.FieldDescription:
 		return m.OldDescription(ctx)
+	case project.FieldCreatedByMembershipID:
+		return m.OldCreatedByMembershipID(ctx)
 	case project.FieldStatus:
 		return m.OldStatus(ctx)
 	case project.FieldStartDate:
@@ -6338,6 +6519,13 @@ func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDescription(v)
+		return nil
+	case project.FieldCreatedByMembershipID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedByMembershipID(v)
 		return nil
 	case project.FieldStatus:
 		v, ok := value.(project.Status)
@@ -6393,6 +6581,9 @@ func (m *ProjectMutation) ClearedFields() []string {
 	if m.FieldCleared(project.FieldDescription) {
 		fields = append(fields, project.FieldDescription)
 	}
+	if m.FieldCleared(project.FieldCreatedByMembershipID) {
+		fields = append(fields, project.FieldCreatedByMembershipID)
+	}
 	if m.FieldCleared(project.FieldStartDate) {
 		fields = append(fields, project.FieldStartDate)
 	}
@@ -6415,6 +6606,9 @@ func (m *ProjectMutation) ClearField(name string) error {
 	switch name {
 	case project.FieldDescription:
 		m.ClearDescription()
+		return nil
+	case project.FieldCreatedByMembershipID:
+		m.ClearCreatedByMembershipID()
 		return nil
 	case project.FieldStartDate:
 		m.ClearStartDate()
@@ -6445,6 +6639,9 @@ func (m *ProjectMutation) ResetField(name string) error {
 	case project.FieldDescription:
 		m.ResetDescription()
 		return nil
+	case project.FieldCreatedByMembershipID:
+		m.ResetCreatedByMembershipID()
+		return nil
 	case project.FieldStatus:
 		m.ResetStatus()
 		return nil
@@ -6460,9 +6657,12 @@ func (m *ProjectMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ProjectMutation) AddedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.tenant != nil {
 		edges = append(edges, project.EdgeTenant)
+	}
+	if m.created_by != nil {
+		edges = append(edges, project.EdgeCreatedBy)
 	}
 	if m.project_members != nil {
 		edges = append(edges, project.EdgeProjectMembers)
@@ -6479,6 +6679,10 @@ func (m *ProjectMutation) AddedIDs(name string) []ent.Value {
 	switch name {
 	case project.EdgeTenant:
 		if id := m.tenant; id != nil {
+			return []ent.Value{*id}
+		}
+	case project.EdgeCreatedBy:
+		if id := m.created_by; id != nil {
 			return []ent.Value{*id}
 		}
 	case project.EdgeProjectMembers:
@@ -6499,7 +6703,7 @@ func (m *ProjectMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ProjectMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.removedproject_members != nil {
 		edges = append(edges, project.EdgeProjectMembers)
 	}
@@ -6531,9 +6735,12 @@ func (m *ProjectMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ProjectMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.clearedtenant {
 		edges = append(edges, project.EdgeTenant)
+	}
+	if m.clearedcreated_by {
+		edges = append(edges, project.EdgeCreatedBy)
 	}
 	if m.clearedproject_members {
 		edges = append(edges, project.EdgeProjectMembers)
@@ -6550,6 +6757,8 @@ func (m *ProjectMutation) EdgeCleared(name string) bool {
 	switch name {
 	case project.EdgeTenant:
 		return m.clearedtenant
+	case project.EdgeCreatedBy:
+		return m.clearedcreated_by
 	case project.EdgeProjectMembers:
 		return m.clearedproject_members
 	case project.EdgeTasks:
@@ -6565,6 +6774,9 @@ func (m *ProjectMutation) ClearEdge(name string) error {
 	case project.EdgeTenant:
 		m.ClearTenant()
 		return nil
+	case project.EdgeCreatedBy:
+		m.ClearCreatedBy()
+		return nil
 	}
 	return fmt.Errorf("unknown Project unique edge %s", name)
 }
@@ -6575,6 +6787,9 @@ func (m *ProjectMutation) ResetEdge(name string) error {
 	switch name {
 	case project.EdgeTenant:
 		m.ResetTenant()
+		return nil
+	case project.EdgeCreatedBy:
+		m.ResetCreatedBy()
 		return nil
 	case project.EdgeProjectMembers:
 		m.ResetProjectMembers()

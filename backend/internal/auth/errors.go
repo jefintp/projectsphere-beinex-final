@@ -21,15 +21,25 @@ func (e *Error) Unwrap() error {
 }
 
 var (
-	ErrInvalidRequest = &Error{Status: 400, Code: "invalid_request", Message: "The request is invalid."}
-	ErrInvalidLogin   = &Error{Status: 401, Code: "invalid_credentials", Message: "Email or password is incorrect."}
-	ErrUnauthorized   = &Error{Status: 401, Code: "unauthorized", Message: "Authentication is required."}
-	ErrInvalidToken   = &Error{Status: 401, Code: "invalid_token", Message: "The access token is invalid or expired."}
-	ErrForbidden      = &Error{Status: 403, Code: "forbidden", Message: "You are not allowed to perform this action."}
-	ErrNotFound       = &Error{Status: 404, Code: "resource_not_found", Message: "The requested resource was not found."}
-	ErrInvalidRole    = &Error{Status: 400, Code: "invalid_role", Message: "The requested organization role is not valid."}
-	ErrConflict       = &Error{Status: 409, Code: "account_conflict", Message: "An account with those details already exists."}
-	ErrSharedProfile  = &Error{
+	ErrInvalidRequest        = &Error{Status: 400, Code: "invalid_request", Message: "The request is invalid."}
+	ErrInvalidLogin          = &Error{Status: 401, Code: "invalid_credentials", Message: "Email or password is incorrect."}
+	ErrUnauthorized          = &Error{Status: 401, Code: "unauthorized", Message: "Authentication is required."}
+	ErrInvalidToken          = &Error{Status: 401, Code: "invalid_token", Message: "The access token is invalid or expired."}
+	ErrForbidden             = &Error{Status: 403, Code: "forbidden", Message: "You are not allowed to perform this action."}
+	ErrNotFound              = &Error{Status: 404, Code: "resource_not_found", Message: "The requested resource was not found."}
+	ErrInvalidRole           = &Error{Status: 400, Code: "invalid_role", Message: "The requested organization role is not valid."}
+	ErrConflict              = &Error{Status: 409, Code: "account_conflict", Message: "An account with those details already exists."}
+	ErrProjectMemberConflict = &Error{
+		Status:  409,
+		Code:    "project_member_conflict",
+		Message: "This user is already a member of the project.",
+	}
+	ErrArchivedProject = &Error{
+		Status:  409,
+		Code:    "project_archived",
+		Message: "Project members cannot be changed while the project is archived.",
+	}
+	ErrSharedProfile = &Error{
 		Status:  409,
 		Code:    "shared_account_profile",
 		Message: "This account is shared with another organization and its global profile cannot be changed here.",

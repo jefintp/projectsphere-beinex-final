@@ -20,6 +20,11 @@ type Authorizer struct {
 	client *ent.Client
 }
 
+type ProjectScope struct {
+	TenantID     uuid.UUID
+	MembershipID *uuid.UUID
+}
+
 func New(client *ent.Client) *Authorizer {
 	return &Authorizer{client: client}
 }
@@ -55,26 +60,38 @@ func (a *Authorizer) CanAccessTask(ctx context.Context, principal dto.Principal,
 }
 
 func (a *Authorizer) ProjectsFor(ctx context.Context, principal dto.Principal) (*ent.ProjectQuery, error) {
-	tenantID, err := tenantContext(principal)
+	scope, err := a.ProjectScopeFor(ctx, principal)
 	if err != nil {
 		return nil, err
+	}
+	query := a.client.Project.Query().Where(project.TenantIDEQ(scope.TenantID))
+	if scope.MembershipID != nil {
+		query = query.Where(project.HasProjectMembersWith(
+			projectmember.TenantIDEQ(scope.TenantID),
+			projectmember.MembershipIDEQ(*scope.MembershipID),
+			projectmember.StatusEQ(projectmember.StatusACTIVE),
+		))
+	}
+	return query, nil
+}
+
+func (a *Authorizer) ProjectScopeFor(ctx context.Context, principal dto.Principal) (ProjectScope, error) {
+	tenantID, err := tenantContext(principal)
+	if err != nil {
+		return ProjectScope{}, err
 	}
 	member, err := a.activeMembership(ctx, principal, tenantID)
 	if err != nil {
-		return nil, err
+		return ProjectScope{}, err
 	}
-	query := a.client.Project.Query().Where(project.TenantIDEQ(tenantID))
 	switch principal.Role {
 	case auth.RoleOrganizationAdmin, auth.RoleProjectManager:
-		return query, nil
+		return ProjectScope{TenantID: tenantID}, nil
 	case auth.RoleTeamMember:
-		return query.Where(project.HasProjectMembersWith(
-			projectmember.TenantIDEQ(tenantID),
-			projectmember.MembershipIDEQ(member.ID),
-			projectmember.StatusEQ(projectmember.StatusACTIVE),
-		)), nil
+		membershipID := member.ID
+		return ProjectScope{TenantID: tenantID, MembershipID: &membershipID}, nil
 	default:
-		return nil, auth.ErrForbidden
+		return ProjectScope{}, auth.ErrForbidden
 	}
 }
 

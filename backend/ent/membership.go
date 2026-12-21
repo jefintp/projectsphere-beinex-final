@@ -51,6 +51,8 @@ type MembershipEdges struct {
 	Role *Role `json:"role,omitempty"`
 	// ProjectMembers holds the value of the project_members edge.
 	ProjectMembers []*ProjectMember `json:"project_members,omitempty"`
+	// CreatedProjects holds the value of the created_projects edge.
+	CreatedProjects []*Project `json:"created_projects,omitempty"`
 	// AssignedTasks holds the value of the assigned_tasks edge.
 	AssignedTasks []*Task `json:"assigned_tasks,omitempty"`
 	// Comments holds the value of the comments edge.
@@ -63,7 +65,7 @@ type MembershipEdges struct {
 	AuditLogs []*AuditLog `json:"audit_logs,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [9]bool
+	loadedTypes [10]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -108,10 +110,19 @@ func (e MembershipEdges) ProjectMembersOrErr() ([]*ProjectMember, error) {
 	return nil, &NotLoadedError{edge: "project_members"}
 }
 
+// CreatedProjectsOrErr returns the CreatedProjects value or an error if the edge
+// was not loaded in eager-loading.
+func (e MembershipEdges) CreatedProjectsOrErr() ([]*Project, error) {
+	if e.loadedTypes[4] {
+		return e.CreatedProjects, nil
+	}
+	return nil, &NotLoadedError{edge: "created_projects"}
+}
+
 // AssignedTasksOrErr returns the AssignedTasks value or an error if the edge
 // was not loaded in eager-loading.
 func (e MembershipEdges) AssignedTasksOrErr() ([]*Task, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[5] {
 		return e.AssignedTasks, nil
 	}
 	return nil, &NotLoadedError{edge: "assigned_tasks"}
@@ -120,7 +131,7 @@ func (e MembershipEdges) AssignedTasksOrErr() ([]*Task, error) {
 // CommentsOrErr returns the Comments value or an error if the edge
 // was not loaded in eager-loading.
 func (e MembershipEdges) CommentsOrErr() ([]*Comment, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[6] {
 		return e.Comments, nil
 	}
 	return nil, &NotLoadedError{edge: "comments"}
@@ -129,7 +140,7 @@ func (e MembershipEdges) CommentsOrErr() ([]*Comment, error) {
 // AttachmentsOrErr returns the Attachments value or an error if the edge
 // was not loaded in eager-loading.
 func (e MembershipEdges) AttachmentsOrErr() ([]*Attachment, error) {
-	if e.loadedTypes[6] {
+	if e.loadedTypes[7] {
 		return e.Attachments, nil
 	}
 	return nil, &NotLoadedError{edge: "attachments"}
@@ -138,7 +149,7 @@ func (e MembershipEdges) AttachmentsOrErr() ([]*Attachment, error) {
 // NotificationsOrErr returns the Notifications value or an error if the edge
 // was not loaded in eager-loading.
 func (e MembershipEdges) NotificationsOrErr() ([]*Notification, error) {
-	if e.loadedTypes[7] {
+	if e.loadedTypes[8] {
 		return e.Notifications, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications"}
@@ -147,7 +158,7 @@ func (e MembershipEdges) NotificationsOrErr() ([]*Notification, error) {
 // AuditLogsOrErr returns the AuditLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e MembershipEdges) AuditLogsOrErr() ([]*AuditLog, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[9] {
 		return e.AuditLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "audit_logs"}
@@ -258,6 +269,11 @@ func (_m *Membership) QueryRole() *RoleQuery {
 // QueryProjectMembers queries the "project_members" edge of the Membership entity.
 func (_m *Membership) QueryProjectMembers() *ProjectMemberQuery {
 	return NewMembershipClient(_m.config).QueryProjectMembers(_m)
+}
+
+// QueryCreatedProjects queries the "created_projects" edge of the Membership entity.
+func (_m *Membership) QueryCreatedProjects() *ProjectQuery {
+	return NewMembershipClient(_m.config).QueryCreatedProjects(_m)
 }
 
 // QueryAssignedTasks queries the "assigned_tasks" edge of the Membership entity.

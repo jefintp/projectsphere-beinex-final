@@ -25,6 +25,7 @@ var requiredConstraints = []string{
 	"fk_role_permissions_tenant_role",
 	"fk_project_members_project_tenant",
 	"fk_project_members_membership_tenant",
+	"fk_projects_creator_membership_tenant",
 	"fk_tasks_project_tenant",
 	"fk_tasks_assignee_project_member",
 	"fk_comments_task_tenant",
@@ -102,7 +103,7 @@ func (d *Database) Migrate(ctx context.Context) error {
 		}
 	}
 
-	for _, version := range []string{"001_tenant_integrity", "002_auth_sessions"} {
+	for _, version := range []string{"001_tenant_integrity", "002_auth_sessions", "003_project_creator"} {
 		script, err := migrations.Files.ReadFile(version + ".sql")
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", version, err)

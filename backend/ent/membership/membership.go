@@ -38,6 +38,8 @@ const (
 	EdgeRole = "role"
 	// EdgeProjectMembers holds the string denoting the project_members edge name in mutations.
 	EdgeProjectMembers = "project_members"
+	// EdgeCreatedProjects holds the string denoting the created_projects edge name in mutations.
+	EdgeCreatedProjects = "created_projects"
 	// EdgeAssignedTasks holds the string denoting the assigned_tasks edge name in mutations.
 	EdgeAssignedTasks = "assigned_tasks"
 	// EdgeComments holds the string denoting the comments edge name in mutations.
@@ -78,6 +80,13 @@ const (
 	ProjectMembersInverseTable = "project_members"
 	// ProjectMembersColumn is the table column denoting the project_members relation/edge.
 	ProjectMembersColumn = "membership_id"
+	// CreatedProjectsTable is the table that holds the created_projects relation/edge.
+	CreatedProjectsTable = "projects"
+	// CreatedProjectsInverseTable is the table name for the Project entity.
+	// It exists in this package in order to avoid circular dependency with the "project" package.
+	CreatedProjectsInverseTable = "projects"
+	// CreatedProjectsColumn is the table column denoting the created_projects relation/edge.
+	CreatedProjectsColumn = "created_by_membership_id"
 	// AssignedTasksTable is the table that holds the assigned_tasks relation/edge.
 	AssignedTasksTable = "tasks"
 	// AssignedTasksInverseTable is the table name for the Task entity.
@@ -254,6 +263,20 @@ func ByProjectMembers(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByCreatedProjectsCount orders the results by created_projects count.
+func ByCreatedProjectsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCreatedProjectsStep(), opts...)
+	}
+}
+
+// ByCreatedProjects orders the results by created_projects terms.
+func ByCreatedProjects(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCreatedProjectsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByAssignedTasksCount orders the results by assigned_tasks count.
 func ByAssignedTasksCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -349,6 +372,13 @@ func newProjectMembersStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ProjectMembersInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ProjectMembersTable, ProjectMembersColumn),
+	)
+}
+func newCreatedProjectsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CreatedProjectsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CreatedProjectsTable, CreatedProjectsColumn),
 	)
 }
 func newAssignedTasksStep() *sqlgraph.Step {

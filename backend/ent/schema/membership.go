@@ -5,6 +5,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -36,6 +37,7 @@ func (Membership) Edges() []ent.Edge {
 		edge.From("user", User.Type).Ref("memberships").Field("user_id").Unique().Required(),
 		edge.From("role", Role.Type).Ref("memberships").Field("role_id").Unique().Required(),
 		edge.To("project_members", ProjectMember.Type),
+		edge.To("created_projects", Project.Type).Annotations(entsql.OnDelete(entsql.Restrict)),
 		edge.To("assigned_tasks", Task.Type),
 		edge.To("comments", Comment.Type),
 		edge.To("attachments", Attachment.Type),

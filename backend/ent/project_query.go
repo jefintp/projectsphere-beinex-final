@@ -7,6 +7,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"math"
+	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/predicate"
 	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/projectmember"
@@ -28,6 +29,7 @@ type ProjectQuery struct {
 	inters             []Interceptor
 	predicates         []predicate.Project
 	withTenant         *TenantQuery
+	withCreatedBy      *MembershipQuery
 	withProjectMembers *ProjectMemberQuery
 	withTasks          *TaskQuery
 	// intermediate query (i.e. traversal path).
@@ -81,6 +83,28 @@ func (_q *ProjectQuery) QueryTenant() *TenantQuery {
 			sqlgraph.From(project.Table, project.FieldID, selector),
 			sqlgraph.To(tenant.Table, tenant.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, project.TenantTable, project.TenantColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCreatedBy chains the current query on the "created_by" edge.
+func (_q *ProjectQuery) QueryCreatedBy() *MembershipQuery {
+	query := (&MembershipClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(project.Table, project.FieldID, selector),
+			sqlgraph.To(membership.Table, membership.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, project.CreatedByTable, project.CreatedByColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -325,6 +349,7 @@ func (_q *ProjectQuery) Clone() *ProjectQuery {
 		inters:             append([]Interceptor{}, _q.inters...),
 		predicates:         append([]predicate.Project{}, _q.predicates...),
 		withTenant:         _q.withTenant.Clone(),
+		withCreatedBy:      _q.withCreatedBy.Clone(),
 		withProjectMembers: _q.withProjectMembers.Clone(),
 		withTasks:          _q.withTasks.Clone(),
 		// clone intermediate query.
@@ -341,6 +366,17 @@ func (_q *ProjectQuery) WithTenant(opts ...func(*TenantQuery)) *ProjectQuery {
 		opt(query)
 	}
 	_q.withTenant = query
+	return _q
+}
+
+// WithCreatedBy tells the query-builder to eager-load the nodes that are connected to
+// the "created_by" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ProjectQuery) WithCreatedBy(opts ...func(*MembershipQuery)) *ProjectQuery {
+	query := (&MembershipClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCreatedBy = query
 	return _q
 }
 
@@ -444,8 +480,9 @@ func (_q *ProjectQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Proj
 	var (
 		nodes       = []*Project{}
 		_spec       = _q.querySpec()
-		loadedTypes = [3]bool{
+		loadedTypes = [4]bool{
 			_q.withTenant != nil,
+			_q.withCreatedBy != nil,
 			_q.withProjectMembers != nil,
 			_q.withTasks != nil,
 		}
@@ -471,6 +508,12 @@ func (_q *ProjectQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Proj
 	if query := _q.withTenant; query != nil {
 		if err := _q.loadTenant(ctx, query, nodes, nil,
 			func(n *Project, e *Tenant) { n.Edges.Tenant = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCreatedBy; query != nil {
+		if err := _q.loadCreatedBy(ctx, query, nodes, nil,
+			func(n *Project, e *Membership) { n.Edges.CreatedBy = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -513,6 +556,38 @@ func (_q *ProjectQuery) loadTenant(ctx context.Context, query *TenantQuery, node
 		nodes, ok := nodeids[n.ID]
 		if !ok {
 			return fmt.Errorf(`unexpected foreign-key "tenant_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ProjectQuery) loadCreatedBy(ctx context.Context, query *MembershipQuery, nodes []*Project, init func(*Project), assign func(*Project, *Membership)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*Project)
+	for i := range nodes {
+		if nodes[i].CreatedByMembershipID == nil {
+			continue
+		}
+		fk := *nodes[i].CreatedByMembershipID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(membership.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "created_by_membership_id" returned %v`, n.ID)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -608,6 +683,9 @@ func (_q *ProjectQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withTenant != nil {
 			_spec.Node.AddColumnOnce(project.FieldTenantID)
+		}
+		if _q.withCreatedBy != nil {
+			_spec.Node.AddColumnOnce(project.FieldCreatedByMembershipID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

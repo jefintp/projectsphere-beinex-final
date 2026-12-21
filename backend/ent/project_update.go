@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/predicate"
 	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/projectmember"
@@ -86,6 +87,26 @@ func (_u *ProjectUpdate) ClearDescription() *ProjectUpdate {
 	return _u
 }
 
+// SetCreatedByMembershipID sets the "created_by_membership_id" field.
+func (_u *ProjectUpdate) SetCreatedByMembershipID(v uuid.UUID) *ProjectUpdate {
+	_u.mutation.SetCreatedByMembershipID(v)
+	return _u
+}
+
+// SetNillableCreatedByMembershipID sets the "created_by_membership_id" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableCreatedByMembershipID(v *uuid.UUID) *ProjectUpdate {
+	if v != nil {
+		_u.SetCreatedByMembershipID(*v)
+	}
+	return _u
+}
+
+// ClearCreatedByMembershipID clears the value of the "created_by_membership_id" field.
+func (_u *ProjectUpdate) ClearCreatedByMembershipID() *ProjectUpdate {
+	_u.mutation.ClearCreatedByMembershipID()
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *ProjectUpdate) SetStatus(v project.Status) *ProjectUpdate {
 	_u.mutation.SetStatus(v)
@@ -145,6 +166,25 @@ func (_u *ProjectUpdate) SetTenant(v *Tenant) *ProjectUpdate {
 	return _u.SetTenantID(v.ID)
 }
 
+// SetCreatedByID sets the "created_by" edge to the Membership entity by ID.
+func (_u *ProjectUpdate) SetCreatedByID(id uuid.UUID) *ProjectUpdate {
+	_u.mutation.SetCreatedByID(id)
+	return _u
+}
+
+// SetNillableCreatedByID sets the "created_by" edge to the Membership entity by ID if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableCreatedByID(id *uuid.UUID) *ProjectUpdate {
+	if id != nil {
+		_u = _u.SetCreatedByID(*id)
+	}
+	return _u
+}
+
+// SetCreatedBy sets the "created_by" edge to the Membership entity.
+func (_u *ProjectUpdate) SetCreatedBy(v *Membership) *ProjectUpdate {
+	return _u.SetCreatedByID(v.ID)
+}
+
 // AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by IDs.
 func (_u *ProjectUpdate) AddProjectMemberIDs(ids ...uuid.UUID) *ProjectUpdate {
 	_u.mutation.AddProjectMemberIDs(ids...)
@@ -183,6 +223,12 @@ func (_u *ProjectUpdate) Mutation() *ProjectMutation {
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (_u *ProjectUpdate) ClearTenant() *ProjectUpdate {
 	_u.mutation.ClearTenant()
+	return _u
+}
+
+// ClearCreatedBy clears the "created_by" edge to the Membership entity.
+func (_u *ProjectUpdate) ClearCreatedBy() *ProjectUpdate {
+	_u.mutation.ClearCreatedBy()
 	return _u
 }
 
@@ -343,6 +389,35 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedByCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.CreatedByTable,
+			Columns: []string{project.CreatedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.CreatedByTable,
+			Columns: []string{project.CreatedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -514,6 +589,26 @@ func (_u *ProjectUpdateOne) ClearDescription() *ProjectUpdateOne {
 	return _u
 }
 
+// SetCreatedByMembershipID sets the "created_by_membership_id" field.
+func (_u *ProjectUpdateOne) SetCreatedByMembershipID(v uuid.UUID) *ProjectUpdateOne {
+	_u.mutation.SetCreatedByMembershipID(v)
+	return _u
+}
+
+// SetNillableCreatedByMembershipID sets the "created_by_membership_id" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableCreatedByMembershipID(v *uuid.UUID) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetCreatedByMembershipID(*v)
+	}
+	return _u
+}
+
+// ClearCreatedByMembershipID clears the value of the "created_by_membership_id" field.
+func (_u *ProjectUpdateOne) ClearCreatedByMembershipID() *ProjectUpdateOne {
+	_u.mutation.ClearCreatedByMembershipID()
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *ProjectUpdateOne) SetStatus(v project.Status) *ProjectUpdateOne {
 	_u.mutation.SetStatus(v)
@@ -573,6 +668,25 @@ func (_u *ProjectUpdateOne) SetTenant(v *Tenant) *ProjectUpdateOne {
 	return _u.SetTenantID(v.ID)
 }
 
+// SetCreatedByID sets the "created_by" edge to the Membership entity by ID.
+func (_u *ProjectUpdateOne) SetCreatedByID(id uuid.UUID) *ProjectUpdateOne {
+	_u.mutation.SetCreatedByID(id)
+	return _u
+}
+
+// SetNillableCreatedByID sets the "created_by" edge to the Membership entity by ID if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableCreatedByID(id *uuid.UUID) *ProjectUpdateOne {
+	if id != nil {
+		_u = _u.SetCreatedByID(*id)
+	}
+	return _u
+}
+
+// SetCreatedBy sets the "created_by" edge to the Membership entity.
+func (_u *ProjectUpdateOne) SetCreatedBy(v *Membership) *ProjectUpdateOne {
+	return _u.SetCreatedByID(v.ID)
+}
+
 // AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by IDs.
 func (_u *ProjectUpdateOne) AddProjectMemberIDs(ids ...uuid.UUID) *ProjectUpdateOne {
 	_u.mutation.AddProjectMemberIDs(ids...)
@@ -611,6 +725,12 @@ func (_u *ProjectUpdateOne) Mutation() *ProjectMutation {
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (_u *ProjectUpdateOne) ClearTenant() *ProjectUpdateOne {
 	_u.mutation.ClearTenant()
+	return _u
+}
+
+// ClearCreatedBy clears the "created_by" edge to the Membership entity.
+func (_u *ProjectUpdateOne) ClearCreatedBy() *ProjectUpdateOne {
+	_u.mutation.ClearCreatedBy()
 	return _u
 }
 
@@ -801,6 +921,35 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedByCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.CreatedByTable,
+			Columns: []string{project.CreatedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.CreatedByTable,
+			Columns: []string{project.CreatedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(membership.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

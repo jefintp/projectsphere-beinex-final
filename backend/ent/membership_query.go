@@ -13,6 +13,7 @@ import (
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/notification"
 	"projectsphere/backend/ent/predicate"
+	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/projectmember"
 	"projectsphere/backend/ent/role"
 	"projectsphere/backend/ent/task"
@@ -29,19 +30,20 @@ import (
 // MembershipQuery is the builder for querying Membership entities.
 type MembershipQuery struct {
 	config
-	ctx                *QueryContext
-	order              []membership.OrderOption
-	inters             []Interceptor
-	predicates         []predicate.Membership
-	withTenant         *TenantQuery
-	withUser           *UserQuery
-	withRole           *RoleQuery
-	withProjectMembers *ProjectMemberQuery
-	withAssignedTasks  *TaskQuery
-	withComments       *CommentQuery
-	withAttachments    *AttachmentQuery
-	withNotifications  *NotificationQuery
-	withAuditLogs      *AuditLogQuery
+	ctx                 *QueryContext
+	order               []membership.OrderOption
+	inters              []Interceptor
+	predicates          []predicate.Membership
+	withTenant          *TenantQuery
+	withUser            *UserQuery
+	withRole            *RoleQuery
+	withProjectMembers  *ProjectMemberQuery
+	withCreatedProjects *ProjectQuery
+	withAssignedTasks   *TaskQuery
+	withComments        *CommentQuery
+	withAttachments     *AttachmentQuery
+	withNotifications   *NotificationQuery
+	withAuditLogs       *AuditLogQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -159,6 +161,28 @@ func (_q *MembershipQuery) QueryProjectMembers() *ProjectMemberQuery {
 			sqlgraph.From(membership.Table, membership.FieldID, selector),
 			sqlgraph.To(projectmember.Table, projectmember.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, membership.ProjectMembersTable, membership.ProjectMembersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCreatedProjects chains the current query on the "created_projects" edge.
+func (_q *MembershipQuery) QueryCreatedProjects() *ProjectQuery {
+	query := (&ProjectClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(membership.Table, membership.FieldID, selector),
+			sqlgraph.To(project.Table, project.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, membership.CreatedProjectsTable, membership.CreatedProjectsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -463,20 +487,21 @@ func (_q *MembershipQuery) Clone() *MembershipQuery {
 		return nil
 	}
 	return &MembershipQuery{
-		config:             _q.config,
-		ctx:                _q.ctx.Clone(),
-		order:              append([]membership.OrderOption{}, _q.order...),
-		inters:             append([]Interceptor{}, _q.inters...),
-		predicates:         append([]predicate.Membership{}, _q.predicates...),
-		withTenant:         _q.withTenant.Clone(),
-		withUser:           _q.withUser.Clone(),
-		withRole:           _q.withRole.Clone(),
-		withProjectMembers: _q.withProjectMembers.Clone(),
-		withAssignedTasks:  _q.withAssignedTasks.Clone(),
-		withComments:       _q.withComments.Clone(),
-		withAttachments:    _q.withAttachments.Clone(),
-		withNotifications:  _q.withNotifications.Clone(),
-		withAuditLogs:      _q.withAuditLogs.Clone(),
+		config:              _q.config,
+		ctx:                 _q.ctx.Clone(),
+		order:               append([]membership.OrderOption{}, _q.order...),
+		inters:              append([]Interceptor{}, _q.inters...),
+		predicates:          append([]predicate.Membership{}, _q.predicates...),
+		withTenant:          _q.withTenant.Clone(),
+		withUser:            _q.withUser.Clone(),
+		withRole:            _q.withRole.Clone(),
+		withProjectMembers:  _q.withProjectMembers.Clone(),
+		withCreatedProjects: _q.withCreatedProjects.Clone(),
+		withAssignedTasks:   _q.withAssignedTasks.Clone(),
+		withComments:        _q.withComments.Clone(),
+		withAttachments:     _q.withAttachments.Clone(),
+		withNotifications:   _q.withNotifications.Clone(),
+		withAuditLogs:       _q.withAuditLogs.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -524,6 +549,17 @@ func (_q *MembershipQuery) WithProjectMembers(opts ...func(*ProjectMemberQuery))
 		opt(query)
 	}
 	_q.withProjectMembers = query
+	return _q
+}
+
+// WithCreatedProjects tells the query-builder to eager-load the nodes that are connected to
+// the "created_projects" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *MembershipQuery) WithCreatedProjects(opts ...func(*ProjectQuery)) *MembershipQuery {
+	query := (&ProjectClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCreatedProjects = query
 	return _q
 }
 
@@ -660,11 +696,12 @@ func (_q *MembershipQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*M
 	var (
 		nodes       = []*Membership{}
 		_spec       = _q.querySpec()
-		loadedTypes = [9]bool{
+		loadedTypes = [10]bool{
 			_q.withTenant != nil,
 			_q.withUser != nil,
 			_q.withRole != nil,
 			_q.withProjectMembers != nil,
+			_q.withCreatedProjects != nil,
 			_q.withAssignedTasks != nil,
 			_q.withComments != nil,
 			_q.withAttachments != nil,
@@ -712,6 +749,13 @@ func (_q *MembershipQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*M
 		if err := _q.loadProjectMembers(ctx, query, nodes,
 			func(n *Membership) { n.Edges.ProjectMembers = []*ProjectMember{} },
 			func(n *Membership, e *ProjectMember) { n.Edges.ProjectMembers = append(n.Edges.ProjectMembers, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCreatedProjects; query != nil {
+		if err := _q.loadCreatedProjects(ctx, query, nodes,
+			func(n *Membership) { n.Edges.CreatedProjects = []*Project{} },
+			func(n *Membership, e *Project) { n.Edges.CreatedProjects = append(n.Edges.CreatedProjects, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -865,6 +909,39 @@ func (_q *MembershipQuery) loadProjectMembers(ctx context.Context, query *Projec
 		node, ok := nodeids[fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "membership_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *MembershipQuery) loadCreatedProjects(ctx context.Context, query *ProjectQuery, nodes []*Membership, init func(*Membership), assign func(*Membership, *Project)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Membership)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(project.FieldCreatedByMembershipID)
+	}
+	query.Where(predicate.Project(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(membership.CreatedProjectsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.CreatedByMembershipID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "created_by_membership_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "created_by_membership_id" returned %v for node %v`, *fk, n.ID)
 		}
 		assign(node, n)
 	}

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"fmt"
+	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/tenant"
 	"strings"
@@ -29,6 +30,8 @@ type Project struct {
 	Name string `json:"name,omitempty"`
 	// Description holds the value of the "description" field.
 	Description string `json:"description,omitempty"`
+	// CreatedByMembershipID holds the value of the "created_by_membership_id" field.
+	CreatedByMembershipID *uuid.UUID `json:"created_by_membership_id,omitempty"`
 	// Status holds the value of the "status" field.
 	Status project.Status `json:"status,omitempty"`
 	// StartDate holds the value of the "start_date" field.
@@ -45,13 +48,15 @@ type Project struct {
 type ProjectEdges struct {
 	// Tenant holds the value of the tenant edge.
 	Tenant *Tenant `json:"tenant,omitempty"`
+	// CreatedBy holds the value of the created_by edge.
+	CreatedBy *Membership `json:"created_by,omitempty"`
 	// ProjectMembers holds the value of the project_members edge.
 	ProjectMembers []*ProjectMember `json:"project_members,omitempty"`
 	// Tasks holds the value of the tasks edge.
 	Tasks []*Task `json:"tasks,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -65,10 +70,21 @@ func (e ProjectEdges) TenantOrErr() (*Tenant, error) {
 	return nil, &NotLoadedError{edge: "tenant"}
 }
 
+// CreatedByOrErr returns the CreatedBy value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ProjectEdges) CreatedByOrErr() (*Membership, error) {
+	if e.CreatedBy != nil {
+		return e.CreatedBy, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: membership.Label}
+	}
+	return nil, &NotLoadedError{edge: "created_by"}
+}
+
 // ProjectMembersOrErr returns the ProjectMembers value or an error if the edge
 // was not loaded in eager-loading.
 func (e ProjectEdges) ProjectMembersOrErr() ([]*ProjectMember, error) {
-	if e.loadedTypes[1] {
+	if e.loadedTypes[2] {
 		return e.ProjectMembers, nil
 	}
 	return nil, &NotLoadedError{edge: "project_members"}
@@ -77,7 +93,7 @@ func (e ProjectEdges) ProjectMembersOrErr() ([]*ProjectMember, error) {
 // TasksOrErr returns the Tasks value or an error if the edge
 // was not loaded in eager-loading.
 func (e ProjectEdges) TasksOrErr() ([]*Task, error) {
-	if e.loadedTypes[2] {
+	if e.loadedTypes[3] {
 		return e.Tasks, nil
 	}
 	return nil, &NotLoadedError{edge: "tasks"}
@@ -88,6 +104,8 @@ func (*Project) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case project.FieldCreatedByMembershipID:
+			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		case project.FieldName, project.FieldDescription, project.FieldStatus:
 			values[i] = new(sql.NullString)
 		case project.FieldCreatedAt, project.FieldUpdatedAt, project.FieldStartDate, project.FieldEndDate:
@@ -145,6 +163,13 @@ func (_m *Project) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Description = value.String
 			}
+		case project.FieldCreatedByMembershipID:
+			if value, ok := values[i].(*sql.NullScanner); !ok {
+				return fmt.Errorf("unexpected type %T for field created_by_membership_id", values[i])
+			} else if value.Valid {
+				_m.CreatedByMembershipID = new(uuid.UUID)
+				*_m.CreatedByMembershipID = *value.S.(*uuid.UUID)
+			}
 		case project.FieldStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
@@ -181,6 +206,11 @@ func (_m *Project) Value(name string) (ent.Value, error) {
 // QueryTenant queries the "tenant" edge of the Project entity.
 func (_m *Project) QueryTenant() *TenantQuery {
 	return NewProjectClient(_m.config).QueryTenant(_m)
+}
+
+// QueryCreatedBy queries the "created_by" edge of the Project entity.
+func (_m *Project) QueryCreatedBy() *MembershipQuery {
+	return NewProjectClient(_m.config).QueryCreatedBy(_m)
 }
 
 // QueryProjectMembers queries the "project_members" edge of the Project entity.
@@ -230,6 +260,11 @@ func (_m *Project) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("description=")
 	builder.WriteString(_m.Description)
+	builder.WriteString(", ")
+	if v := _m.CreatedByMembershipID; v != nil {
+		builder.WriteString("created_by_membership_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))

@@ -323,6 +323,7 @@ var (
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"PLANNED", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"}, Default: "PLANNED"},
 		{Name: "start_date", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "date"}},
 		{Name: "end_date", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "date"}},
+		{Name: "created_by_membership_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "tenant_id", Type: field.TypeUUID},
 	}
 	// ProjectsTable holds the schema information for the "projects" table.
@@ -332,8 +333,14 @@ var (
 		PrimaryKey: []*schema.Column{ProjectsColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "projects_tenants_projects",
+				Symbol:     "projects_memberships_created_projects",
 				Columns:    []*schema.Column{ProjectsColumns[8]},
+				RefColumns: []*schema.Column{MembershipsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "projects_tenants_projects",
+				Columns:    []*schema.Column{ProjectsColumns[9]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -342,12 +349,17 @@ var (
 			{
 				Name:    "project_tenant_id_id",
 				Unique:  true,
-				Columns: []*schema.Column{ProjectsColumns[8], ProjectsColumns[0]},
+				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[0]},
+			},
+			{
+				Name:    "project_tenant_id_created_by_membership_id",
+				Unique:  false,
+				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[8]},
 			},
 			{
 				Name:    "project_tenant_id_status_updated_at",
 				Unique:  false,
-				Columns: []*schema.Column{ProjectsColumns[8], ProjectsColumns[5], ProjectsColumns[2]},
+				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[5], ProjectsColumns[2]},
 			},
 		},
 	}
@@ -645,7 +657,8 @@ func init() {
 	MembershipsTable.ForeignKeys[2].RefTable = UsersTable
 	NotificationsTable.ForeignKeys[0].RefTable = MembershipsTable
 	NotificationsTable.ForeignKeys[1].RefTable = TenantsTable
-	ProjectsTable.ForeignKeys[0].RefTable = TenantsTable
+	ProjectsTable.ForeignKeys[0].RefTable = MembershipsTable
+	ProjectsTable.ForeignKeys[1].RefTable = TenantsTable
 	ProjectMembersTable.ForeignKeys[0].RefTable = MembershipsTable
 	ProjectMembersTable.ForeignKeys[1].RefTable = ProjectsTable
 	ProjectMembersTable.ForeignKeys[2].RefTable = TenantsTable
