@@ -7,10 +7,12 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"projectsphere/backend/ent"
+	auditlogmodel "projectsphere/backend/ent/auditlog"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/role"
 	"projectsphere/backend/ent/tenant"
 	"projectsphere/backend/ent/user"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 
 	"github.com/google/uuid"
@@ -160,6 +162,14 @@ func (r *Repository) CreateUser(
 		return nil, organizationWriteError(err)
 	}
 	result = &ManagedUser{User: createdUser, Membership: createdMembership, RoleCode: organizationRole.Code}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "user_created",
+			auditlogmodel.EntityTypeUSER, createdUser.ID,
+		); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit organization user creation: %w", err)
 	}
@@ -281,6 +291,14 @@ func (r *Repository) ChangeUserRole(
 	if err != nil {
 		return nil, err
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "user_role_changed",
+			auditlogmodel.EntityTypeUSER, userID,
+		); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit organization role change: %w", err)
 	}
@@ -326,6 +344,14 @@ func (r *Repository) DeactivateUser(
 	result, err = managedUserFromMembership(updatedMembership)
 	if err != nil {
 		return nil, err
+	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "user_deactivated",
+			auditlogmodel.EntityTypeUSER, userID,
+		); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit organization user deactivation: %w", err)

@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"projectsphere/backend/ent"
+	auditlogmodel "projectsphere/backend/ent/auditlog"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/predicate"
 	"projectsphere/backend/ent/project"
@@ -16,6 +17,7 @@ import (
 	taskmodel "projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/tenant"
 	"projectsphere/backend/ent/user"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 	"projectsphere/backend/internal/auth/authorization"
 	notificationrepo "projectsphere/backend/internal/notifications/repository"
@@ -144,6 +146,14 @@ func (r *Repository) CreateTask(
 		}
 	}
 	result = taskRecord(created)
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "task_created",
+			auditlogmodel.EntityTypeTASK, created.ID,
+		); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit task creation: %w", err)
 	}
@@ -333,6 +343,14 @@ func (r *Repository) AssignTask(
 			return nil, err
 		}
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "task_assigned",
+			auditlogmodel.EntityTypeTASK, taskEntity.ID,
+		); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit task assignment: %w", err)
 	}
@@ -415,6 +433,14 @@ func (r *Repository) UpdateTaskStatus(
 		recipientIDs...,
 	); err != nil {
 		return err
+	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "task_status_changed",
+			auditlogmodel.EntityTypeTASK, taskEntity.ID,
+		); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit task status update: %w", err)

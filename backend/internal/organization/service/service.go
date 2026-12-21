@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 	"projectsphere/backend/ent"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 	authdto "projectsphere/backend/internal/auth/dto"
 	"projectsphere/backend/internal/organization/dto"
@@ -114,6 +115,7 @@ func (s *Service) CreateUser(
 	if err != nil {
 		return dto.UserResponse{}, auth.Internal(err)
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	managedUser, err := s.repository.CreateUser(
 		ctx,
 		tenantID,
@@ -141,6 +143,7 @@ func (s *Service) UpdateUser(
 	if err != nil {
 		return dto.UserResponse{}, err
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	managedUser, err := s.repository.UpdateUser(
 		ctx,
 		tenantID,
@@ -170,6 +173,7 @@ func (s *Service) ChangeUserRole(
 	if userID == principal.UserID {
 		return dto.UserResponse{}, auth.ErrForbidden
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	managedUser, err := s.repository.ChangeUserRole(ctx, tenantID, userID, request.RoleCode)
 	if err != nil {
 		return dto.UserResponse{}, publicOrInternal(err)
@@ -186,6 +190,7 @@ func (s *Service) DeactivateUser(
 	if err != nil {
 		return dto.UserResponse{}, err
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	managedUser, err := s.repository.DeactivateUser(ctx, tenantID, userID)
 	if err != nil {
 		return dto.UserResponse{}, publicOrInternal(err)

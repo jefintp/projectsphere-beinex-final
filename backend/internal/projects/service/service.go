@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 	"projectsphere/backend/internal/auth/authorization"
 	authdto "projectsphere/backend/internal/auth/dto"
@@ -72,6 +73,7 @@ func (s *Service) CreateProject(
 	if status == "" {
 		status = dto.StatusPlanned
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	record, err := s.repository.CreateProject(
 		ctx,
 		scope.TenantID,
@@ -170,6 +172,7 @@ func (s *Service) UpdateProject(
 	if err != nil {
 		return dto.ProjectResponse{}, auth.ErrInvalidRequest
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	record, err := s.repository.UpdateProject(
 		ctx,
 		tenantID,

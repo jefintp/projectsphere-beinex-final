@@ -1,5 +1,74 @@
-<section class="feature-page">
+<section class="feature-page admin-page" aria-labelledby="admin-title">
   <p class="eyebrow">PLATFORM</p>
-  <h1>Platform administration</h1>
-  <p>Platform administration screens will be added when their API workflows are available.</p>
+  <h1 id="admin-title">Platform administration</h1>
+
+  @if (error()) {
+    <p class="notice notice-error" role="alert">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p aria-live="polite">Loading organizations and audit logs...</p>
+  } @else {
+    <section aria-labelledby="organizations-title">
+      <h2 id="organizations-title">Organizations</h2>
+      @if (organizations().length === 0) {
+        <p class="empty-state">No organizations have been registered.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Slug</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (organization of organizations(); track organization.id) {
+                <tr>
+                  <td>{{ organization.name }}</td>
+                  <td>{{ organization.slug }}</td>
+                  <td>
+                    <span class="status" [class.status-inactive]="organization.status === 'INACTIVE'">
+                      {{ organization.status }}
+                    </span>
+                  </td>
+                  <td>{{ organization.created_at | date: 'mediumDate' }}</td>
+                  <td>
+                    <button type="button" [disabled]="updatingID() !== null" (click)="setStatus(organization)">
+                      {{
+                        updatingID() === organization.id
+                          ? 'Updating...'
+                          : organization.status === 'ACTIVE'
+                            ? 'Deactivate'
+                            : 'Activate'
+                      }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section aria-labelledby="audit-title">
+      <h2 id="audit-title">Platform audit log</h2>
+      @if (auditLogs().length === 0) {
+        <p class="empty-state">No platform audit events.</p>
+      } @else {
+        <div class="audit-list">
+          @for (log of auditLogs(); track log.id) {
+            <article>
+              <strong>{{ log.action }}</strong>
+              <span>{{ log.entity_type }} · {{ log.entity_id }}</span>
+              <time [attr.datetime]="log.created_at">{{ log.created_at | date: 'medium' }}</time>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
 </section>

@@ -18,6 +18,7 @@ import (
 	attachmentRoutes "projectsphere/backend/internal/attachments/routes"
 	attachmentService "projectsphere/backend/internal/attachments/service"
 	"projectsphere/backend/internal/attachments/storage"
+	auditAPI "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth/authorization"
 	"projectsphere/backend/internal/auth/handler"
 	"projectsphere/backend/internal/auth/repository"
@@ -44,6 +45,7 @@ import (
 	organizationRepository "projectsphere/backend/internal/organization/repository"
 	organizationRoutes "projectsphere/backend/internal/organization/routes"
 	organizationService "projectsphere/backend/internal/organization/service"
+	platformAPI "projectsphere/backend/internal/platform"
 	projectHandler "projectsphere/backend/internal/projects/handler"
 	projectRepository "projectsphere/backend/internal/projects/repository"
 	projectRoutes "projectsphere/backend/internal/projects/routes"
@@ -124,6 +126,10 @@ func run() (runErr error) {
 	dashboardAPIHandler := dashboardHandler.New(dashboardAPIService)
 	notificationAPIService := notificationService.New(notificationRepository.New(db.Client))
 	notificationAPIHandler := notificationHandler.New(notificationAPIService)
+	auditRepository := auditAPI.New(db.Client)
+	auditHandler := auditAPI.NewHandler(auditRepository)
+	platformService := platformAPI.NewService(platformAPI.NewRepository(db.Client))
+	platformHandler := platformAPI.New(platformService)
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -138,6 +144,9 @@ func run() (runErr error) {
 	attachmentRoutes.Register(router, attachmentAPIHandler, authService, projectAuthorizer)
 	dashboardRoutes.Register(router, dashboardAPIHandler, authService)
 	notificationRoutes.Register(router, notificationAPIHandler, authService)
+	auditAPI.RegisterTenant(router, auditHandler, authService)
+	auditAPI.RegisterPlatform(router, auditHandler, authService)
+	platformAPI.Register(router, platformHandler, authService)
 
 	address := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
 	if address == "" {

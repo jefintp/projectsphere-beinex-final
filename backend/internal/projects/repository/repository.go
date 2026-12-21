@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"projectsphere/backend/ent"
+	auditlogmodel "projectsphere/backend/ent/auditlog"
 	"projectsphere/backend/ent/membership"
 	notificationmodel "projectsphere/backend/ent/notification"
 	"projectsphere/backend/ent/predicate"
@@ -17,6 +18,7 @@ import (
 	"projectsphere/backend/ent/role"
 	"projectsphere/backend/ent/tenant"
 	"projectsphere/backend/ent/user"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 	"projectsphere/backend/internal/auth/authorization"
 	notificationrepo "projectsphere/backend/internal/notifications/repository"
@@ -129,6 +131,14 @@ func (r *Repository) CreateProject(
 	}
 	created.Edges.CreatedBy = creator
 	result = projectRecord(created)
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "project_created",
+			auditlogmodel.EntityTypePROJECT, created.ID,
+		); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit project creation: %w", err)
 	}
@@ -226,6 +236,12 @@ func (r *Repository) UpdateProject(
 	}
 	if updated != 1 {
 		return nil, auth.ErrNotFound
+	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEvent(ctx, r.client, tenantID, actorUserID,
+			"project_updated", auditlogmodel.EntityTypePROJECT, projectID); err != nil {
+			return nil, err
+		}
 	}
 	return r.GetProject(ctx, tenantID, projectID)
 }

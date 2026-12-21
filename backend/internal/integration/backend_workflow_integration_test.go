@@ -1003,6 +1003,7 @@ func cleanupIntegrationFixtures(
 			`DELETE FROM "comments" WHERE "tenant_id" = $1`,
 			`DELETE FROM "attachments" WHERE "tenant_id" = $1`,
 			`DELETE FROM "notifications" WHERE "tenant_id" = $1`,
+			`DELETE FROM "audit_logs" WHERE "tenant_id" = $1`,
 			`DELETE FROM "tasks" WHERE "tenant_id" = $1`,
 			`DELETE FROM "project_members" WHERE "tenant_id" = $1`,
 			`DELETE FROM "projects" WHERE "tenant_id" = $1`,

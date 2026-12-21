@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 	"projectsphere/backend/internal/auth/authorization"
 	authdto "projectsphere/backend/internal/auth/dto"
@@ -65,6 +66,7 @@ func (s *Service) CreateTask(
 	if priority == "" {
 		priority = dto.PriorityMedium
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	record, err := s.repository.CreateTask(
 		ctx,
 		scope.TenantID,
@@ -228,6 +230,7 @@ func (s *Service) AssignTask(
 	if err != nil {
 		return dto.TaskResponse{}, err
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	record, err := s.repository.AssignTask(ctx, tenantID, principal.UserID, taskID, request.AssignedUserID)
 	if err != nil {
 		return dto.TaskResponse{}, publicOrInternal(err)
@@ -271,6 +274,7 @@ func (s *Service) UpdateTaskStatus(
 		}
 		teamMemberID = scope.MembershipID
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	if err := s.repository.UpdateTaskStatus(
 		ctx,
 		scope.TenantID,

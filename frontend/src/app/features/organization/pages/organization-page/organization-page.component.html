@@ -1,5 +1,26 @@
-<section class="feature-page">
+<section class="feature-page organization-page" aria-labelledby="organization-title">
   <p class="eyebrow">ADMINISTRATION</p>
-  <h1>Organization</h1>
-  <p>Organization profile and settings will be added in a later feature pass.</p>
+  <h1 id="organization-title">Organization</h1>
+
+  @if (error()) {
+    <p class="notice notice-error" role="alert">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p aria-live="polite">Loading organization audit logs...</p>
+  } @else if (logs().length === 0) {
+    <p class="empty-state">No organization audit events.</p>
+  } @else {
+    <section aria-labelledby="audit-title">
+      <h2 id="audit-title">Organization audit log</h2>
+      <div class="audit-list">
+        @for (log of logs(); track log.id) {
+          <article>
+            <strong>{{ log.action }}</strong>
+            <span>{{ log.entity_type }} · {{ log.entity_id }}</span>
+            <time [attr.datetime]="log.created_at">{{ log.created_at | date: 'medium' }}</time>
+          </article>
+        }
+      </div>
+    </section>
+  }
 </section>

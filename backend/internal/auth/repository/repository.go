@@ -8,10 +8,12 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"projectsphere/backend/ent"
+	auditlogmodel "projectsphere/backend/ent/auditlog"
 	"projectsphere/backend/ent/authsession"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/tenant"
 	"projectsphere/backend/ent/user"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 	"projectsphere/backend/internal/auth/dto"
 
@@ -115,12 +117,24 @@ func (r *Repository) Register(
 	if adminRole == nil {
 		return Registration{}, errors.New("initial organization role was not created")
 	}
-	if _, err := tx.Membership.Create().
+	adminMembership, err := tx.Membership.Create().
 		SetTenant(org).
 		SetUser(admin).
 		SetRole(adminRole).
-		Save(ctx); err != nil {
+		Save(ctx)
+	if err != nil {
 		return Registration{}, registrationError(err)
+	}
+	if err := auditrepo.RecordTenantEventTx(
+		ctx,
+		tx,
+		org.ID,
+		adminMembership.ID,
+		"organization_created",
+		auditlogmodel.EntityTypeTENANT,
+		org.ID,
+	); err != nil {
+		return Registration{}, err
 	}
 
 	result = Registration{
