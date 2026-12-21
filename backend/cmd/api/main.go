@@ -19,6 +19,10 @@ import (
 	"projectsphere/backend/internal/auth/routes"
 	"projectsphere/backend/internal/auth/service"
 	"projectsphere/backend/internal/auth/token"
+	commentHandler "projectsphere/backend/internal/comments/handler"
+	commentRepository "projectsphere/backend/internal/comments/repository"
+	commentRoutes "projectsphere/backend/internal/comments/routes"
+	commentService "projectsphere/backend/internal/comments/service"
 	"projectsphere/backend/internal/config"
 	dashboardHandler "projectsphere/backend/internal/dashboard/handler"
 	dashboardRepository "projectsphere/backend/internal/dashboard/repository"
@@ -89,6 +93,8 @@ func run() (runErr error) {
 	projectAPIHandler := projectHandler.New(projectAPIService)
 	taskAPIService := taskService.New(taskRepository.New(db.Client), projectAuthorizer)
 	taskAPIHandler := taskHandler.New(taskAPIService)
+	commentAPIService := commentService.New(commentRepository.New(db.Client), projectAuthorizer)
+	commentAPIHandler := commentHandler.New(commentAPIService)
 	dashboardAPIService := dashboardService.New(dashboardRepository.New(db.Client), projectAuthorizer)
 	dashboardAPIHandler := dashboardHandler.New(dashboardAPIService)
 
@@ -101,6 +107,7 @@ func run() (runErr error) {
 	organizationRoutes.Register(router, orgHandler, authService)
 	projectRoutes.Register(router, projectAPIHandler, authService, projectAuthorizer)
 	taskRoutes.Register(router, taskAPIHandler, authService, projectAuthorizer)
+	commentRoutes.Register(router, commentAPIHandler, authService, projectAuthorizer)
 	dashboardRoutes.Register(router, dashboardAPIHandler, authService)
 
 	address := strings.TrimSpace(os.Getenv("HTTP_ADDR"))

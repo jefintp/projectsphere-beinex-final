@@ -118,6 +118,71 @@
       </aside>
     </div>
 
+    <section class="detail-panel task-comments-panel" aria-labelledby="comments-title">
+      <header class="section-header">
+        <div>
+          <p class="eyebrow">DISCUSSION</p>
+          <h2 id="comments-title">Comments</h2>
+        </div>
+        <span class="task-comment-count">{{ comments().length }} comments</span>
+      </header>
+
+      @if (commentSuccess(); as message) {
+        <p class="task-state-message task-state-success" role="status">{{ message }}</p>
+      }
+      @if (commentsError(); as message) {
+        <div class="task-state-message task-state-error" role="alert">
+          <span>{{ message }}</span>
+          <button class="secondary-button" type="button" (click)="loadComments()">Retry comments</button>
+        </div>
+      }
+      @if (commentsLoading()) {
+        <p class="task-state-message" aria-live="polite">Loading comments...</p>
+      } @else if (!commentsError() && comments().length === 0) {
+        <p class="task-subtle-message">No comments yet. Start the discussion.</p>
+      } @else if (!commentsError()) {
+        <ol class="task-comment-list" aria-label="Task comments">
+          @for (comment of comments(); track comment.id) {
+            <li class="task-comment-item">
+              <header>
+                <span>
+                  <strong>{{ comment.author.name }}</strong>
+                  <small>{{ comment.author.email }}</small>
+                </span>
+                <time [attr.datetime]="comment.created_at">{{ comment.created_at | date: 'medium' }}</time>
+              </header>
+              <p>{{ comment.content }}</p>
+            </li>
+          }
+        </ol>
+      }
+
+      <form class="task-comment-form" [formGroup]="commentForm" (ngSubmit)="submitComment()">
+        <label for="comment-content">Add a comment</label>
+        <textarea
+          id="comment-content"
+          formControlName="content"
+          rows="4"
+          maxlength="5000"
+          placeholder="Share an update or ask a question..."
+          [attr.aria-invalid]="commentForm.controls.content.invalid && commentForm.controls.content.touched"
+          [attr.aria-describedby]="
+            commentForm.controls.content.invalid && commentForm.controls.content.touched
+              ? 'comment-content-error'
+              : null
+          "
+        ></textarea>
+        @if (commentForm.controls.content.invalid && commentForm.controls.content.touched) {
+          <p id="comment-content-error" class="field-error" role="alert">
+            Enter a comment with non-whitespace text (up to 5,000 characters).
+          </p>
+        }
+        <button class="primary-button" type="submit" [disabled]="commentSubmitting() || commentForm.invalid">
+          {{ commentSubmitting() ? 'Posting...' : 'Post comment' }}
+        </button>
+      </form>
+    </section>
+
     <section class="detail-panel controls-panel" aria-labelledby="actions-title">
       <header class="section-header">
         <div>

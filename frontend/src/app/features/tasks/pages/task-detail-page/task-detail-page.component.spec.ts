@@ -84,9 +84,23 @@ describe('TaskDetailPageComponent', () => {
           request.params.get('page_size') === '100',
       )
       .flush({ members: [], page: 1, page_size: 100, total: 0 });
+    http.expectOne('http://localhost:8080/api/v1/tasks/task-1/comments').flush({
+      comments: [
+        {
+          id: 'comment-1',
+          task_id: 'task-1',
+          content: 'Initial review note.',
+          author: { id: 'author-1', name: 'Alex Morgan', email: 'alex@example.com' },
+          created_at: '2026-07-01T10:00:00Z',
+        },
+      ],
+    });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Website refresh');
+    expect(fixture.nativeElement.textContent).toContain('Initial review note.');
+    expect(fixture.nativeElement.textContent).toContain('Alex Morgan');
+    expect(fixture.nativeElement.querySelector('time[datetime="2026-07-01T10:00:00Z"]')).not.toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Edit task');
     expect(fixture.nativeElement.textContent).not.toContain('Delete task');
     expect(fixture.nativeElement.textContent).not.toContain('Assign to a project member');
@@ -120,5 +134,46 @@ describe('TaskDetailPageComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Task status updated.');
     expect(fixture.nativeElement.textContent).toContain('review');
+
+    const commentInput = fixture.nativeElement.querySelector('#comment-content') as HTMLTextAreaElement;
+    commentInput.value = '  Follow-up complete.  ';
+    commentInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.task-comment-form button[type="submit"]') as HTMLButtonElement).click();
+
+    const createCommentRequest = http.expectOne('http://localhost:8080/api/v1/tasks/task-1/comments');
+    expect(createCommentRequest.request.method).toBe('POST');
+    expect(createCommentRequest.request.body).toEqual({ content: 'Follow-up complete.' });
+    createCommentRequest.flush({
+      comment: {
+        id: 'comment-2',
+        task_id: 'task-1',
+        content: 'Follow-up complete.',
+        author: { id: 'member-1', name: 'Team Member', email: 'member@example.com' },
+        created_at: '2026-07-03T10:00:00Z',
+      },
+    });
+    http.expectOne('http://localhost:8080/api/v1/tasks/task-1/comments').flush({
+      comments: [
+        {
+          id: 'comment-1',
+          task_id: 'task-1',
+          content: 'Initial review note.',
+          author: { id: 'author-1', name: 'Alex Morgan', email: 'alex@example.com' },
+          created_at: '2026-07-01T10:00:00Z',
+        },
+        {
+          id: 'comment-2',
+          task_id: 'task-1',
+          content: 'Follow-up complete.',
+          author: { id: 'member-1', name: 'Team Member', email: 'member@example.com' },
+          created_at: '2026-07-03T10:00:00Z',
+        },
+      ],
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Comment added.');
+    expect(fixture.nativeElement.textContent).toContain('Follow-up complete.');
+    expect(fixture.nativeElement.textContent).toContain('Team Member');
   });
 });

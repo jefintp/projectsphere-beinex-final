@@ -162,7 +162,21 @@ func init() {
 	// commentDescContent is the schema descriptor for content field.
 	commentDescContent := commentFields[2].Descriptor()
 	// comment.ContentValidator is a validator for the "content" field. It is called by the builders before save.
-	comment.ContentValidator = commentDescContent.Validators[0].(func(string) error)
+	comment.ContentValidator = func() func(string) error {
+		validators := commentDescContent.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(content string) error {
+			for _, fn := range fns {
+				if err := fn(content); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	// commentDescID is the schema descriptor for id field.
 	commentDescID := commentMixinFields0[0].Descriptor()
 	// comment.DefaultID holds the default value on creation for the id field.

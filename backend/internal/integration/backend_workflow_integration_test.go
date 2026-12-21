@@ -30,6 +30,10 @@ import (
 	authRoutes "projectsphere/backend/internal/auth/routes"
 	authService "projectsphere/backend/internal/auth/service"
 	"projectsphere/backend/internal/auth/token"
+	commentHandler "projectsphere/backend/internal/comments/handler"
+	commentRepository "projectsphere/backend/internal/comments/repository"
+	commentRoutes "projectsphere/backend/internal/comments/routes"
+	commentService "projectsphere/backend/internal/comments/service"
 	dashboardHandler "projectsphere/backend/internal/dashboard/handler"
 	dashboardRepository "projectsphere/backend/internal/dashboard/repository"
 	dashboardRoutes "projectsphere/backend/internal/dashboard/routes"
@@ -343,6 +347,54 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 		teamDashboardData.OrganizationAdmin != nil {
 		t.Fatalf("Team Member dashboard contains incorrect or unauthorized metrics: %+v", teamDashboardData)
 	}
+	commentTask := createTask(t, post, adminAToken, projectA.ID, teamA.ID, "Comment workflow task")
+	commentPath := "/api/v1/tasks/" + commentTask.ID.String() + "/comments"
+	createdComment := post(commentPath, teamAToken, map[string]string{"content": "The review is complete."})
+	requireStatus(t, createdComment, http.StatusCreated)
+	var commentEnvelope struct {
+		Comment struct {
+			ID        uuid.UUID `json:"id"`
+			TaskID    uuid.UUID `json:"task_id"`
+			Content   string    `json:"content"`
+			CreatedAt time.Time `json:"created_at"`
+			Author    struct {
+				ID    uuid.UUID `json:"id"`
+				Name  string    `json:"name"`
+				Email string    `json:"email"`
+			} `json:"author"`
+		} `json:"comment"`
+	}
+	if err := json.Unmarshal(createdComment.recorder.Body.Bytes(), &commentEnvelope); err != nil {
+		t.Fatalf("decode created task comment: %v", err)
+	}
+	if commentEnvelope.Comment.ID == uuid.Nil ||
+		commentEnvelope.Comment.TaskID != commentTask.ID ||
+		commentEnvelope.Comment.Content != "The review is complete." ||
+		commentEnvelope.Comment.Author.ID != teamA.ID ||
+		commentEnvelope.Comment.Author.Email != emails["teamA"] ||
+		commentEnvelope.Comment.CreatedAt.IsZero() {
+		t.Fatalf("created comment did not preserve authenticated author/task metadata: %+v", commentEnvelope.Comment)
+	}
+	commentList := get(commentPath, teamAToken)
+	requireStatus(t, commentList, http.StatusOK)
+	var listedComments struct {
+		Comments []struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"comments"`
+	}
+	if err := json.Unmarshal(commentList.recorder.Body.Bytes(), &listedComments); err != nil {
+		t.Fatalf("decode task comment list: %v", err)
+	}
+	if len(listedComments.Comments) != 1 || listedComments.Comments[0].ID != commentEnvelope.Comment.ID {
+		t.Fatalf("task comment list did not return the saved comment: %+v", listedComments.Comments)
+	}
+	taskBCommentsPath := taskPathB + "/comments"
+	requireStatus(t, get(taskBCommentsPath, adminAToken), http.StatusNotFound)
+	requireStatus(t, post(taskBCommentsPath, adminAToken, map[string]string{
+		"content": "This cross-tenant comment must be rejected.",
+	}), http.StatusNotFound)
+	requireStatus(t, post(commentPath, teamAToken, map[string]string{"content": "   "}), http.StatusBadRequest)
+
 	requireStatus(t, put(taskPathA, teamAToken, map[string]string{
 		"title": "Unauthorized edit", "description": "", "priority": "LOW",
 	}), http.StatusForbidden)
@@ -476,6 +528,12 @@ func integrationRouter(t *testing.T, client *ent.Client) *gin.Engine {
 	taskRoutes.Register(
 		router,
 		taskHandler.New(taskService.New(taskRepository.New(client), authorizer)),
+		authentication,
+		authorizer,
+	)
+	commentRoutes.Register(
+		router,
+		commentHandler.New(commentService.New(commentRepository.New(client), authorizer)),
 		authentication,
 		authorizer,
 	)
@@ -684,6 +742,7 @@ func cleanupIntegrationFixtures(
 			`DELETE FROM "auth_sessions" WHERE "user_id" IN (
 				SELECT "user_id" FROM "memberships" WHERE "tenant_id" = $1
 			)`,
+			`DELETE FROM "comments" WHERE "tenant_id" = $1`,
 			`DELETE FROM "tasks" WHERE "tenant_id" = $1`,
 			`DELETE FROM "project_members" WHERE "tenant_id" = $1`,
 			`DELETE FROM "projects" WHERE "tenant_id" = $1`,

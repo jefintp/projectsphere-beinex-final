@@ -155,7 +155,7 @@ var (
 	CommentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
-		{Name: "content", Type: field.TypeString},
+		{Name: "content", Type: field.TypeString, Size: 5000},
 		{Name: "author_membership_id", Type: field.TypeUUID},
 		{Name: "task_id", Type: field.TypeUUID},
 		{Name: "tenant_id", Type: field.TypeUUID},

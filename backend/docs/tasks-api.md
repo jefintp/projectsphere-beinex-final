@@ -22,6 +22,8 @@ identity; request bodies do not accept `tenant_id` or `created_by`.
 | `GET` | `/api/v1/tasks/{taskID}` | Get task details |
 | `PUT` | `/api/v1/tasks/{taskID}` | Replace editable task details |
 | `DELETE` | `/api/v1/tasks/{taskID}` | Delete a task |
+| `GET` | `/api/v1/tasks/{taskID}/comments` | List task comments |
+| `POST` | `/api/v1/tasks/{taskID}/comments` | Add a task comment |
 | `PATCH` | `/api/v1/tasks/{taskID}/assignee` | Assign a project member |
 | `PATCH` | `/api/v1/tasks/{taskID}/status` | Update task status |
 
@@ -99,6 +101,23 @@ List response (`200 OK`):
 }
 ```
 
+Task comments are available only to users who can access the parent task. Comment authors and tenant IDs are derived
+from the authenticated identity; the request accepts only `content`. Content must contain non-whitespace text and be
+at most 5,000 characters. Comments are returned oldest first.
+
+Create a comment:
+
+```http
+POST /api/v1/tasks/{taskID}/comments
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{"content": "The review is complete."}
+```
+
+Successful creation returns `201 Created` with a `comment` object containing its author and `created_at` timestamp.
+Team Members can only comment on tasks they are assigned to and can access through active project membership.
+
 Status request:
 
 ```json
@@ -118,7 +137,8 @@ status updates or deletion of a task with dependent records return `409`.
 ## Database migration
 
 Migration `004_task_creator_and_statuses.sql` adds the creator membership relationship and index, then maps existing
-`DONE` statuses to `COMPLETED`. Apply pending migrations from `backend` with:
+`DONE` statuses to `COMPLETED`. Migration `005_comment_content_validation.sql` constrains comment content to 1 to 5,000
+non-whitespace characters. Apply pending migrations from `backend` with:
 
 ```powershell
 go run ./cmd/migrate

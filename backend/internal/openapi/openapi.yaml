@@ -741,6 +741,57 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/tasks/{taskID}/comments:
+    parameters:
+      - $ref: '#/components/parameters/TaskID'
+    get:
+      tags: [Tasks]
+      summary: List comments for a task
+      description: Requires access to the task. Team Members can only access assigned tasks in active project memberships.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Comments ordered from oldest to newest.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCommentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Tasks]
+      summary: Add a comment to a task
+      description: Requires access to the task. The author and tenant are derived from the authenticated identity.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskCommentRequest'
+      responses:
+        '201':
+          description: Comment created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCommentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/tasks/{taskID}/status:
     patch:
       tags: [Tasks]
@@ -1489,3 +1540,57 @@ components:
           type: integer
         total:
           type: integer
+    TaskCommentAuthor:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+    TaskComment:
+      type: object
+      required: [id, task_id, content, author, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+        content:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        author:
+          $ref: '#/components/schemas/TaskCommentAuthor'
+        created_at:
+          type: string
+          format: date-time
+    CreateTaskCommentRequest:
+      type: object
+      required: [content]
+      additionalProperties: false
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 5000
+    TaskCommentEnvelope:
+      type: object
+      required: [comment]
+      properties:
+        comment:
+          $ref: '#/components/schemas/TaskComment'
+    TaskCommentListResponse:
+      type: object
+      required: [comments]
+      properties:
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskComment'

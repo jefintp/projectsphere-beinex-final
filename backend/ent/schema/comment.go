@@ -20,7 +20,7 @@ func (Comment) Fields() []ent.Field {
 	return []ent.Field{
 		field.UUID("task_id", uuid.UUID{}),
 		field.UUID("author_membership_id", uuid.UUID{}),
-		field.String("content").NotEmpty(),
+		field.String("content").NotEmpty().MaxLen(5000),
 	}
 }
 

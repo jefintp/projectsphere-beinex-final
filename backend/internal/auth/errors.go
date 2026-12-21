@@ -44,6 +44,11 @@ var (
 		Code:    "task_status_conflict",
 		Message: "The task status has changed or the requested transition is not permitted.",
 	}
+	ErrCommentConflict = &Error{
+		Status:  409,
+		Code:    "comment_conflict",
+		Message: "The comment could not be saved due to a conflicting record.",
+	}
 	ErrTaskHasDependents = &Error{
 		Status:  409,
 		Code:    "task_has_dependents",
