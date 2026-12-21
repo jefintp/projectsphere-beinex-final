@@ -91,6 +91,14 @@ func (s *Service) ListTasks(
 	if err := query.Validate(); err != nil {
 		return dto.TaskListResponse{}, auth.ErrInvalidRequest
 	}
+	dueAfter, err := dto.ParseDate(query.DueAfter)
+	if err != nil {
+		return dto.TaskListResponse{}, auth.ErrInvalidRequest
+	}
+	dueBefore, err := dto.ParseDate(query.DueBefore)
+	if err != nil {
+		return dto.TaskListResponse{}, auth.ErrInvalidRequest
+	}
 	scope, err := s.authorizer.TaskScopeFor(ctx, principal)
 	if err != nil {
 		return dto.TaskListResponse{}, err
@@ -101,6 +109,8 @@ func (s *Service) ListTasks(
 		Status:         query.Status,
 		Priority:       query.Priority,
 		AssignedUserID: query.AssignedUserID,
+		DueAfter:       dueAfter,
+		DueBefore:      dueBefore,
 		SortBy:         query.SortBy,
 		SortOrder:      query.SortOrder,
 		Offset:         (query.Page - 1) * query.PageSize,

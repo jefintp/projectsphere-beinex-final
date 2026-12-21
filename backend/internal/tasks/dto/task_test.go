@@ -48,6 +48,7 @@ func TestTaskListQueryRejectsUnsafeSortAndUnboundedPageSize(t *testing.T) {
 		Page:      1,
 		PageSize:  DefaultPageSize,
 	}
+
 	if err := query.Validate(); err == nil {
 		t.Fatal("unsupported sort field was accepted")
 	}
@@ -55,5 +56,31 @@ func TestTaskListQueryRejectsUnsafeSortAndUnboundedPageSize(t *testing.T) {
 	query.PageSize = MaxPageSize + 1
 	if err := query.Validate(); err == nil {
 		t.Fatal("unbounded page size was accepted")
+	}
+}
+
+func TestTaskListQueryValidatesInclusiveDueDateRange(t *testing.T) {
+	dueAfter := "2026-07-01"
+	dueBefore := "2026-07-31"
+	query := TaskListQuery{
+		DueAfter:  &dueAfter,
+		DueBefore: &dueBefore,
+		SortBy:    "due_date",
+		SortOrder: "asc",
+		Page:      1,
+		PageSize:  DefaultPageSize,
+	}
+	if err := query.Validate(); err != nil {
+		t.Fatalf("valid due-date range rejected: %v", err)
+	}
+
+	dueAfter = "2026-08-01"
+	if err := query.Validate(); err == nil {
+		t.Fatal("due-date range with lower bound after upper bound was accepted")
+	}
+
+	dueAfter = "not-a-date"
+	if err := query.Validate(); err == nil {
+		t.Fatal("invalid due-date filter format was accepted")
 	}
 }

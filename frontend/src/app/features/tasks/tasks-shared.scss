@@ -1,0 +1,73 @@
+.task-state-message,
+.task-subtle-message {
+  border-radius: var(--radius-md);
+  line-height: 1.5;
+  margin: 0;
+  padding: var(--space-4);
+}
+
+.task-state-message {
+  background: var(--color-information-surface);
+  color: var(--color-information);
+}
+
+.task-state-error {
+  align-items: center;
+  background: var(--color-error-surface);
+  color: var(--color-error);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.task-state-success {
+  background: var(--color-success-surface);
+  color: var(--color-success);
+}
+
+.task-subtle-message {
+  background: var(--color-surface-hover);
+  color: var(--color-muted);
+}
+
+.task-status-badge,
+.task-priority-badge {
+  border-radius: 999px;
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
+}
+
+.task-status-badge {
+  background: var(--color-information-surface);
+  color: var(--color-information);
+}
+
+.task-status-completed {
+  background: var(--color-success-surface);
+  color: var(--color-success);
+}
+
+.task-status-review {
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+}
+
+.task-priority-badge {
+  background: var(--color-surface-hover);
+  color: var(--color-muted);
+}
+
+.task-priority-high,
+.task-priority-urgent {
+  background: var(--color-error-surface);
+  color: var(--color-error);
+}
+
+.task-priority-medium {
+  background: var(--color-warning-surface);
+  color: var(--color-warning);
+}

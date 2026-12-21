@@ -197,6 +197,8 @@ func taskListQuery(c *gin.Context) (dto.TaskListQuery, error) {
 		Search:    c.Query("q"),
 		Status:    c.Query("status"),
 		Priority:  c.Query("priority"),
+		DueAfter:  optionalQueryValue(c.Query("due_after")),
+		DueBefore: optionalQueryValue(c.Query("due_before")),
 		SortBy:    c.DefaultQuery("sort_by", "updated_at"),
 		SortOrder: c.DefaultQuery("sort_order", "desc"),
 		Page:      page,
@@ -217,6 +219,13 @@ func taskListQuery(c *gin.Context) (dto.TaskListQuery, error) {
 		query.AssignedUserID = &id
 	}
 	return query, nil
+}
+
+func optionalQueryValue(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func parseInteger(raw string, fallback int) (int, error) {

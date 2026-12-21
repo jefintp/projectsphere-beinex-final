@@ -1,5 +1,194 @@
-<section class="feature-page">
-  <p class="eyebrow">WORK</p>
-  <h1>Tasks</h1>
-  <p>Task screens and API integration will be added in a later feature pass.</p>
+<section class="tasks-page" aria-labelledby="tasks-title">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">WORKSPACE</p>
+      <h1 id="tasks-title">Tasks</h1>
+      <p class="page-description">Search, filter, and track work across your permitted projects.</p>
+    </div>
+    @if (canManage()) {
+      <a class="primary-link" routerLink="/tasks/new">Create task</a>
+    }
+  </header>
+
+  @if (successMessage(); as message) {
+    <p class="task-state-message task-state-success" role="status">{{ message }}</p>
+  }
+
+  <form class="filter-panel" [formGroup]="filters" (ngSubmit)="search()" novalidate>
+    <label class="search-field">
+      <span>Search tasks</span>
+      <input formControlName="q" type="search" placeholder="Search title or description" />
+    </label>
+    <label>
+      <span>Project</span>
+      <select formControlName="project_id" (change)="onProjectFilterChange()">
+        <option value="">All permitted projects</option>
+        @for (project of projects(); track project.id) {
+          <option [value]="project.id">{{ project.name }}</option>
+        }
+      </select>
+      @if (projectsLoading()) {
+        <small class="field-hint">Loading projects...</small>
+      }
+    </label>
+    <label>
+      <span>Status</span>
+      <select formControlName="status">
+        <option value="">All statuses</option>
+        <option value="TODO">To do</option>
+        <option value="IN_PROGRESS">In progress</option>
+        <option value="REVIEW">Review</option>
+        <option value="COMPLETED">Completed</option>
+        <option value="BLOCKED">Blocked (legacy)</option>
+      </select>
+    </label>
+    <label>
+      <span>Priority</span>
+      <select formControlName="priority">
+        <option value="">All priorities</option>
+        <option value="LOW">Low</option>
+        <option value="MEDIUM">Medium</option>
+        <option value="HIGH">High</option>
+        <option value="URGENT">Urgent</option>
+      </select>
+    </label>
+    @if (canManage()) {
+      <label>
+        <span>Assignee</span>
+        <select formControlName="assigned_user_id">
+          <option value="">All assignees</option>
+          @for (member of assignees(); track member.user.id) {
+            <option [value]="member.user.id">{{ member.user.name }}</option>
+          }
+        </select>
+        @if (assigneesLoading()) {
+          <small class="field-hint">Loading project members...</small>
+        }
+      </label>
+    }
+    <label>
+      <span>Due on or after</span>
+      <input formControlName="due_after" type="date" />
+    </label>
+    <label>
+      <span>Due on or before</span>
+      <input formControlName="due_before" type="date" />
+    </label>
+    <label>
+      <span>Sort by</span>
+      <select formControlName="sort_by">
+        <option value="updated_at">Recently updated</option>
+        <option value="due_date">Due date</option>
+        <option value="title">Title</option>
+        <option value="created_at">Date created</option>
+        <option value="status">Status</option>
+        <option value="priority">Priority</option>
+      </select>
+    </label>
+    <label>
+      <span>Order</span>
+      <select formControlName="sort_order">
+        <option value="desc">Descending</option>
+        <option value="asc">Ascending</option>
+      </select>
+    </label>
+    <button class="secondary-button apply-button" type="submit" [disabled]="loading()">Apply filters</button>
+    @if (filters.hasError('invalidDueDateRange') && filters.touched) {
+      <p class="field-error" role="alert">The “due on or after” date must not be after the “due on or before” date.</p>
+    }
+    @if (projectsError(); as message) {
+      <p class="inline-error" role="alert">{{ message }} Project filtering and assignee options may be unavailable.</p>
+    }
+    @if (assigneesError(); as message) {
+      <p class="inline-error" role="alert">{{ message }}</p>
+    }
+  </form>
+
+  @if (loading()) {
+    <p class="task-state-message" aria-live="polite">Loading tasks...</p>
+  } @else if (errorMessage(); as message) {
+    <div class="task-state-message task-state-error" role="alert">
+      <span>{{ message }}</span>
+      <button class="secondary-button" type="button" (click)="loadTasks()">Try again</button>
+    </div>
+  } @else if (tasks().length === 0) {
+    <div class="empty-panel">
+      <h2>No tasks found</h2>
+      <p>Try another search or filter. Tasks you can access will appear here.</p>
+      @if (canManage()) {
+        <a class="primary-link" routerLink="/tasks/new">Create a task</a>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Task</th>
+            <th scope="col">Project</th>
+            <th scope="col">Status</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Assignee</th>
+            <th scope="col">Due date</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (task of tasks(); track task.id) {
+            <tr>
+              <td>
+                <a class="task-name" [routerLink]="['/tasks', task.id]">{{ task.title }}</a>
+                <p class="task-description">{{ task.description || 'No description provided.' }}</p>
+              </td>
+              <td>{{ projectName(task.project_id) }}</td>
+              <td>
+                <span class="task-status-badge" [class]="'task-status-badge task-status-' + task.status.toLowerCase()">
+                  {{ taskStatusLabel(task.status) }}
+                </span>
+              </td>
+              <td>
+                <span
+                  class="task-priority-badge"
+                  [class]="'task-priority-badge task-priority-' + task.priority.toLowerCase()"
+                >
+                  {{ task.priority.toLowerCase() }}
+                </span>
+              </td>
+              <td>{{ task.assigned_user?.name || 'Unassigned' }}</td>
+              <td>{{ task.due_date ? (task.due_date | date: 'mediumDate') : 'Not set' }}</td>
+              <td class="row-actions">
+                <a class="text-link" [routerLink]="['/tasks', task.id]">View</a>
+                @if (canManage()) {
+                  <a class="text-link" [routerLink]="['/tasks', task.id, 'edit']">Edit</a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="pagination" aria-label="Task list pages">
+      <span>{{ total() }} task{{ total() === 1 ? '' : 's' }}</span>
+      <div>
+        <button
+          class="secondary-button"
+          type="button"
+          [disabled]="page() <= 1 || loading()"
+          (click)="changePage(page() - 1)"
+        >
+          Previous
+        </button>
+        <span aria-live="polite">Page {{ page() }} of {{ pageCount() }}</span>
+        <button
+          class="secondary-button"
+          type="button"
+          [disabled]="page() >= pageCount() || loading()"
+          (click)="changePage(page() + 1)"
+        >
+          Next
+        </button>
+      </div>
+    </nav>
+  }
 </section>

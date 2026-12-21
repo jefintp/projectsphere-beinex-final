@@ -19,6 +19,8 @@ type fakeTaskRepository struct {
 	createTenantID uuid.UUID
 	createUserID   uuid.UUID
 	createCalls    int
+	listCalls      int
+	listFilters    repository.TaskFilters
 	getCalls       int
 	record         *repository.TaskRecord
 	statusUpdates  int
@@ -44,11 +46,13 @@ func (r *fakeTaskRepository) CreateTask(
 	}}, nil
 }
 
-func (*fakeTaskRepository) ListTasks(
-	context.Context,
-	authorization.TaskScope,
-	repository.TaskFilters,
+func (r *fakeTaskRepository) ListTasks(
+	_ context.Context,
+	_ authorization.TaskScope,
+	filters repository.TaskFilters,
 ) ([]*repository.TaskRecord, int, error) {
+	r.listCalls++
+	r.listFilters = filters
 	return nil, 0, nil
 }
 
@@ -120,11 +124,38 @@ func TestCreateTaskUsesAuthenticatedTenantAndCreator(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTask() error = %v", err)
 	}
+
 	if repo.createTenantID != tenantID || repo.createUserID != userID {
 		t.Fatal("task creation did not use tenant and creator from the authenticated principal")
 	}
 	if response.Title != "Ship feature" || response.Priority != dto.PriorityMedium {
 		t.Fatalf("task response has unexpected normalized fields: %+v", response)
+	}
+}
+
+func TestListTasksAppliesValidatedDueDateFilters(t *testing.T) {
+	tenantID := uuid.New()
+	dueAfter := "2026-07-01"
+	dueBefore := "2026-07-31"
+	repo := &fakeTaskRepository{}
+	service := New(repo, fakeTaskAuthorizer{scope: authorization.TaskScope{TenantID: tenantID}})
+
+	_, err := service.ListTasks(context.Background(), authdto.Principal{
+		UserID: uuid.New(), Role: auth.RoleOrganizationAdmin, TenantID: &tenantID,
+	}, dto.TaskListQuery{
+		DueAfter: &dueAfter, DueBefore: &dueBefore,
+	})
+	if err != nil {
+		t.Fatalf("ListTasks() error = %v", err)
+	}
+	if repo.listCalls != 1 || repo.listFilters.DueAfter == nil || repo.listFilters.DueBefore == nil {
+		t.Fatalf("repository due-date filters = %+v, want both bounds", repo.listFilters)
+	}
+	if got := repo.listFilters.DueAfter.Format("2006-01-02"); got != dueAfter {
+		t.Fatalf("due_after = %q, want %q", got, dueAfter)
+	}
+	if got := repo.listFilters.DueBefore.Format("2006-01-02"); got != dueBefore {
+		t.Fatalf("due_before = %q, want %q", got, dueBefore)
 	}
 }
 

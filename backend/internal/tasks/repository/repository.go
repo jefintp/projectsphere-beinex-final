@@ -39,6 +39,8 @@ type TaskFilters struct {
 	Status         string
 	Priority       string
 	AssignedUserID *uuid.UUID
+	DueAfter       *time.Time
+	DueBefore      *time.Time
 	SortBy         string
 	SortOrder      string
 	Offset         int
@@ -389,6 +391,12 @@ func (r *Repository) taskQuery(
 	}
 	if filters.Priority != "" {
 		predicates = append(predicates, taskmodel.PriorityEQ(taskmodel.Priority(filters.Priority)))
+	}
+	if filters.DueAfter != nil {
+		predicates = append(predicates, taskmodel.DueDateGTE(*filters.DueAfter))
+	}
+	if filters.DueBefore != nil {
+		predicates = append(predicates, taskmodel.DueDateLTE(*filters.DueBefore))
 	}
 	if filters.AssignedUserID != nil {
 		predicates = append(predicates, taskmodel.HasAssigneeWith(

@@ -585,6 +585,18 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: due_after
+          in: query
+          description: Inclusive lower bound for due_date.
+          schema:
+            type: string
+            format: date
+        - name: due_before
+          in: query
+          description: Inclusive upper bound for due_date.
+          schema:
+            type: string
+            format: date
         - name: sort_by
           in: query
           schema:

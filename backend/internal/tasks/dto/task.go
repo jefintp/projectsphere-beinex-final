@@ -90,6 +90,8 @@ type TaskListQuery struct {
 	Status         string
 	Priority       string
 	AssignedUserID *uuid.UUID
+	DueAfter       *string
+	DueBefore      *string
 	SortBy         string
 	SortOrder      string
 	Page           int
@@ -111,6 +113,17 @@ func (q TaskListQuery) Validate() error {
 	}
 	if q.Priority != "" && !validPriority(q.Priority) {
 		return errors.New("priority is not supported")
+	}
+	dueAfter, err := ParseDate(q.DueAfter)
+	if err != nil {
+		return errors.New("due_after must use YYYY-MM-DD format")
+	}
+	dueBefore, err := ParseDate(q.DueBefore)
+	if err != nil {
+		return errors.New("due_before must use YYYY-MM-DD format")
+	}
+	if dueAfter != nil && dueBefore != nil && dueAfter.After(*dueBefore) {
+		return errors.New("due_after cannot be after due_before")
 	}
 	switch q.SortBy {
 	case "title", "created_at", "updated_at", "due_date", "status", "priority":

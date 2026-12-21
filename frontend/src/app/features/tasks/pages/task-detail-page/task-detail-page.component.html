@@ -1,0 +1,188 @@
+<section class="task-detail-page" aria-labelledby="task-title">
+  <a class="back-link" routerLink="/tasks">← Back to tasks</a>
+
+  @if (loading()) {
+    <p class="task-state-message" aria-live="polite">Loading task details...</p>
+  } @else if (errorMessage(); as message) {
+    <div class="task-state-message task-state-error" role="alert">
+      <span>{{ message }}</span>
+      <button class="secondary-button" type="button" (click)="loadTask()">Try again</button>
+    </div>
+  } @else if (task(); as currentTask) {
+    <header class="task-header">
+      <div>
+        <p class="eyebrow">TASK DETAILS</p>
+        <h1 id="task-title">{{ currentTask.title }}</h1>
+        @if (project(); as currentProject) {
+          <a class="project-link" [routerLink]="['/projects', currentProject.id]">{{ currentProject.name }}</a>
+        }
+      </div>
+      @if (canManage()) {
+        <div class="header-actions">
+          <a class="secondary-button" [routerLink]="['/tasks', currentTask.id, 'edit']">Edit task</a>
+          <button class="danger-button" type="button" [disabled]="deleting()" (click)="deleteTask()">
+            {{ deleting() ? 'Deleting...' : 'Delete task' }}
+          </button>
+        </div>
+      }
+    </header>
+
+    @if (successMessage(); as message) {
+      <p class="task-state-message task-state-success" role="status">{{ message }}</p>
+    }
+    @if (mutationError(); as message) {
+      <p class="task-state-message task-state-error" role="alert">{{ message }}</p>
+    }
+
+    <div class="task-layout">
+      <section class="detail-panel" aria-labelledby="information-title">
+        <header class="section-header">
+          <div>
+            <p class="eyebrow">OVERVIEW</p>
+            <h2 id="information-title">Task information</h2>
+          </div>
+          <span class="task-status-badge" [class]="'task-status-badge task-status-' + currentTask.status.toLowerCase()">
+            {{ statusLabel(currentTask.status) }}
+          </span>
+        </header>
+
+        <p class="task-description">{{ currentTask.description || 'No description provided.' }}</p>
+        <dl class="task-properties">
+          <div>
+            <dt>Priority</dt>
+            <dd>
+              <span
+                class="task-priority-badge"
+                [class]="'task-priority-badge task-priority-' + currentTask.priority.toLowerCase()"
+              >
+                {{ currentTask.priority.toLowerCase() }}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>Due date</dt>
+            <dd>
+              @if (currentTask.due_date) {
+                <time [attr.datetime]="currentTask.due_date">{{ currentTask.due_date | date: 'longDate' }}</time>
+              } @else {
+                Not set
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Assigned user</dt>
+            <dd>
+              @if (currentTask.assigned_user; as assignee) {
+                <span
+                  >{{ assignee.name }} <small>{{ assignee.email }}</small></span
+                >
+              } @else {
+                Unassigned
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Created by</dt>
+            <dd>{{ currentTask.created_by?.name || 'Not available' }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <aside class="detail-panel project-panel" aria-labelledby="project-title">
+        <header class="section-header">
+          <div>
+            <p class="eyebrow">PROJECT</p>
+            <h2 id="project-title">Project information</h2>
+          </div>
+        </header>
+        @if (project(); as currentProject) {
+          <a class="project-name" [routerLink]="['/projects', currentProject.id]">{{ currentProject.name }}</a>
+          <p>{{ currentProject.description || 'No project description provided.' }}</p>
+          <dl class="project-properties">
+            <div>
+              <dt>Status</dt>
+              <dd>{{ currentProject.status.replaceAll('_', ' ').toLowerCase() }}</dd>
+            </div>
+            <div>
+              <dt>Start date</dt>
+              <dd>{{ currentProject.start_date ? (currentProject.start_date | date: 'mediumDate') : 'Not set' }}</dd>
+            </div>
+            <div>
+              <dt>End date</dt>
+              <dd>{{ currentProject.end_date ? (currentProject.end_date | date: 'mediumDate') : 'Not set' }}</dd>
+            </div>
+          </dl>
+        } @else {
+          <p class="task-subtle-message">Project information is unavailable.</p>
+        }
+      </aside>
+    </div>
+
+    <section class="detail-panel controls-panel" aria-labelledby="actions-title">
+      <header class="section-header">
+        <div>
+          <p class="eyebrow">ACTIONS</p>
+          <h2 id="actions-title">Update task</h2>
+        </div>
+      </header>
+
+      @if (allowedStatuses().length > 0) {
+        <form class="action-form" [formGroup]="statusForm" (ngSubmit)="updateStatus()">
+          <label>
+            <span>Change status</span>
+            <select formControlName="status">
+              <option [value]="currentTask.status" disabled>Current: {{ statusLabel(currentTask.status) }}</option>
+              @for (status of allowedStatuses(); track status) {
+                @if (status !== currentTask.status) {
+                  <option [value]="status">{{ statusLabel(status) }}</option>
+                }
+              }
+            </select>
+          </label>
+          <button
+            class="primary-button"
+            type="submit"
+            [disabled]="statusSubmitting() || statusForm.controls.status.value === currentTask.status"
+          >
+            {{ statusSubmitting() ? 'Updating...' : 'Update status' }}
+          </button>
+        </form>
+      } @else {
+        <p class="task-subtle-message">
+          There are no status changes available for your role and this task's current status.
+        </p>
+      }
+
+      @if (canManage()) {
+        <form class="action-form assignment-form" [formGroup]="assignmentForm" (ngSubmit)="assignTask()">
+          <label>
+            <span>Assign to a project member</span>
+            <select formControlName="assigned_user_id">
+              <option value="">Select a member...</option>
+              @if (currentAssigneeIsInactive(currentTask)) {
+                <option [value]="currentTask.assigned_user_id ?? ''" disabled>
+                  {{ currentTask.assigned_user?.name || 'Former member' }} (not an active project member)
+                </option>
+              }
+              @for (member of projectMembers(); track member.user.id) {
+                <option [value]="member.user.id">{{ member.user.name }} · {{ member.role_code }}</option>
+              }
+            </select>
+          </label>
+          <button
+            class="primary-button"
+            type="submit"
+            [disabled]="
+              membersLoading() ||
+              assignmentSubmitting() ||
+              !assignmentForm.controls.assigned_user_id.value ||
+              assignmentForm.controls.assigned_user_id.value === currentTask.assigned_user_id
+            "
+          >
+            {{ assignmentSubmitting() ? 'Assigning...' : 'Assign task' }}
+          </button>
+        </form>
+      }
+    </section>
+  }
+</section>

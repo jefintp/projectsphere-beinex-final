@@ -1,0 +1,124 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AuthenticatedUser } from '../../../../core/auth/auth.models';
+import { API_BASE_URL } from '../../../../core/api/api-base-url';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { TaskDetailPageComponent } from './task-detail-page.component';
+
+describe('TaskDetailPageComponent', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [TaskDetailPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: API_BASE_URL, useValue: 'http://localhost:8080' },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: { get: () => 'task-1' },
+              queryParamMap: { get: () => null },
+            },
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal<AuthenticatedUser | null>({
+              id: 'member-1',
+              name: 'Team Member',
+              email: 'member@example.com',
+              role: 'TEAM_MEMBER',
+            }),
+          },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('limits a Team Member to a permitted next status and uses the backend status endpoint', () => {
+    const fixture = TestBed.createComponent(TaskDetailPageComponent);
+    fixture.detectChanges();
+
+    http.expectOne('http://localhost:8080/api/v1/tasks/task-1').flush({
+      task: {
+        id: 'task-1',
+        tenant_id: 'tenant-1',
+        project_id: 'project-1',
+        title: 'Review onboarding',
+        description: 'Check the setup flow.',
+        status: 'IN_PROGRESS',
+        priority: 'HIGH',
+        assigned_user_id: 'member-1',
+        assigned_user: { id: 'member-1', name: 'Team Member', email: 'member@example.com' },
+        created_at: '2026-07-01T10:00:00Z',
+        updated_at: '2026-07-02T10:00:00Z',
+      },
+    });
+    http.expectOne('http://localhost:8080/api/v1/projects/project-1').flush({
+      project: {
+        id: 'project-1',
+        tenant_id: 'tenant-1',
+        name: 'Website refresh',
+        description: 'Refresh the site.',
+        status: 'ACTIVE',
+        created_at: '2026-07-01T10:00:00Z',
+        updated_at: '2026-07-02T10:00:00Z',
+      },
+    });
+    http
+      .expectOne(
+        (request) =>
+          request.url === 'http://localhost:8080/api/v1/projects/project-1/members' &&
+          request.params.get('page_size') === '100',
+      )
+      .flush({ members: [], page: 1, page_size: 100, total: 0 });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Website refresh');
+    expect(fixture.nativeElement.textContent).not.toContain('Edit task');
+    expect(fixture.nativeElement.textContent).not.toContain('Delete task');
+    expect(fixture.nativeElement.textContent).not.toContain('Assign to a project member');
+
+    const statusSelect = fixture.nativeElement.querySelector('.action-form select') as HTMLSelectElement;
+    expect(Array.from(statusSelect.options).map((option) => option.value)).toEqual(['IN_PROGRESS', 'REVIEW']);
+    statusSelect.value = 'REVIEW';
+    statusSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.action-form button[type="submit"]') as HTMLButtonElement).click();
+
+    const statusRequest = http.expectOne('http://localhost:8080/api/v1/tasks/task-1/status');
+    expect(statusRequest.request.method).toBe('PATCH');
+    expect(statusRequest.request.body).toEqual({ status: 'REVIEW' });
+    statusRequest.flush({
+      task: {
+        id: 'task-1',
+        tenant_id: 'tenant-1',
+        project_id: 'project-1',
+        title: 'Review onboarding',
+        description: 'Check the setup flow.',
+        status: 'REVIEW',
+        priority: 'HIGH',
+        assigned_user_id: 'member-1',
+        assigned_user: { id: 'member-1', name: 'Team Member', email: 'member@example.com' },
+        created_at: '2026-07-01T10:00:00Z',
+        updated_at: '2026-07-03T10:00:00Z',
+      },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Task status updated.');
+    expect(fixture.nativeElement.textContent).toContain('review');
+  });
+});

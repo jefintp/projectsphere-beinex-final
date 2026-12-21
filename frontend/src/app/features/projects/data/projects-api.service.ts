@@ -51,8 +51,8 @@ export class ProjectsApiService {
     return this.http.delete<void>(`${this.projectsUrl}/${encodeURIComponent(projectId)}`);
   }
 
-  listMembers(projectId: string, page = 1): Observable<ProjectMemberListResponse> {
-    const params = new HttpParams().set('page', page).set('page_size', 20);
+  listMembers(projectId: string, page = 1, pageSize = 20): Observable<ProjectMemberListResponse> {
+    const params = new HttpParams().set('page', page).set('page_size', pageSize);
     return this.http.get<ProjectMemberListResponse>(`${this.projectsUrl}/${encodeURIComponent(projectId)}/members`, {
       params,
     });

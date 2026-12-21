@@ -76,6 +76,7 @@ List query parameters:
 
 - `q`: case-insensitive search over title and description.
 - `project_id`, `status`, `priority`, `assigned_user_id`: optional filters.
+- `due_after` and `due_before`: inclusive `YYYY-MM-DD` due-date range filters; `due_after` must not follow `due_before`.
 - `sort_by`: `title`, `created_at`, `updated_at`, `due_date`, `status`, or `priority` (default `updated_at`).
 - `sort_order`: `asc` or `desc` (default `desc`).
 - `page` and `page_size`: default to `1` and `20`; maximum page size is `100`.
