@@ -21,6 +21,12 @@ type ProjectService interface {
 	UpdateProject(context.Context, authdto.Principal, uuid.UUID, dto.UpdateProjectRequest) (dto.ProjectResponse, error)
 	ArchiveProject(context.Context, authdto.Principal, uuid.UUID) error
 	ListMembers(context.Context, authdto.Principal, uuid.UUID, int, int) (dto.ProjectMemberListResponse, error)
+	ListEligibleMembers(
+		context.Context,
+		authdto.Principal,
+		uuid.UUID,
+		dto.EligibleMembersQuery,
+	) (dto.EligibleMemberListResponse, error)
 	AddMember(context.Context, authdto.Principal, uuid.UUID, dto.AddProjectMemberRequest) (dto.ProjectMemberResponse, error)
 	RemoveMember(context.Context, authdto.Principal, uuid.UUID, uuid.UUID) error
 }
@@ -139,6 +145,32 @@ func (h *Handler) ListMembers(c *gin.Context) {
 		return
 	}
 	members, err := h.service.ListMembers(c.Request.Context(), principal, projectID, page, pageSize)
+	if err != nil {
+		transport.WriteError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, members)
+}
+
+func (h *Handler) ListEligibleMembers(c *gin.Context) {
+	projectID, ok := requestedID(c, "projectID")
+	if !ok {
+		return
+	}
+	page, pageSize, err := parsePagination(c)
+	if err != nil {
+		transport.WriteError(c, err)
+		return
+	}
+	principal, ok := authenticatedPrincipal(c)
+	if !ok {
+		return
+	}
+	members, err := h.service.ListEligibleMembers(c.Request.Context(), principal, projectID, dto.EligibleMembersQuery{
+		Search:   c.Query("q"),
+		Page:     page,
+		PageSize: pageSize,
+	})
 	if err != nil {
 		transport.WriteError(c, err)
 		return

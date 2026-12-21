@@ -22,6 +22,8 @@ type fakeProjectRepository struct {
 	listScope      authorization.ProjectScope
 	getCalls       int
 	addMemberCalls int
+	eligibleTenant uuid.UUID
+	eligibleCalls  int
 }
 
 func (r *fakeProjectRepository) CreateProject(
@@ -90,6 +92,20 @@ func (*fakeProjectRepository) ListMembers(
 	int,
 ) ([]*repository.ProjectMemberRecord, int, error) {
 	return nil, 0, nil
+}
+
+func (r *fakeProjectRepository) ListEligibleMembers(
+	_ context.Context,
+	tenantID uuid.UUID,
+	_ uuid.UUID,
+	_ repository.EligibleMemberFilters,
+) ([]*repository.EligibleMemberRecord, int, error) {
+	r.eligibleCalls++
+	r.eligibleTenant = tenantID
+	return []*repository.EligibleMemberRecord{{
+		User:     &ent.User{ID: uuid.New(), Name: "Eligible User", Email: "eligible@example.com"},
+		RoleCode: auth.RoleTeamMember,
+	}}, 1, nil
 }
 
 func (r *fakeProjectRepository) AddMember(
@@ -203,7 +219,41 @@ func TestTeamMemberCannotManageProjectMembers(t *testing.T) {
 	if err != auth.ErrForbidden {
 		t.Fatalf("AddMember() error = %v, want forbidden", err)
 	}
+
 	if repo.addMemberCalls != 0 {
 		t.Fatal("repository was called for a Team Member member-management request")
+	}
+}
+
+func TestProjectManagerListsEligibleUsersFromAuthenticatedTenant(t *testing.T) {
+	repo := &fakeProjectRepository{}
+	tenantID := uuid.New()
+	service := New(repo, fakeProjectAuthorizer{})
+	response, err := service.ListEligibleMembers(context.Background(), authdto.Principal{
+		UserID: uuid.New(), Role: auth.RoleProjectManager, TenantID: &tenantID,
+	}, uuid.New(), dto.EligibleMembersQuery{Search: "team", Page: 2, PageSize: 10})
+	if err != nil {
+		t.Fatalf("ListEligibleMembers() error = %v", err)
+	}
+	if repo.eligibleCalls != 1 || repo.eligibleTenant != tenantID {
+		t.Fatalf("eligible member query used tenant %s, want authenticated tenant %s", repo.eligibleTenant, tenantID)
+	}
+	if len(response.Users) != 1 || response.Users[0].RoleCode != auth.RoleTeamMember {
+		t.Fatalf("eligible members = %+v, want one Team Member", response.Users)
+	}
+}
+
+func TestTeamMemberCannotListEligibleProjectMembers(t *testing.T) {
+	repo := &fakeProjectRepository{}
+	tenantID := uuid.New()
+	service := New(repo, fakeProjectAuthorizer{})
+	_, err := service.ListEligibleMembers(context.Background(), authdto.Principal{
+		UserID: uuid.New(), Role: auth.RoleTeamMember, TenantID: &tenantID,
+	}, uuid.New(), dto.EligibleMembersQuery{})
+	if err != auth.ErrForbidden {
+		t.Fatalf("ListEligibleMembers() error = %v, want forbidden", err)
+	}
+	if repo.eligibleCalls != 0 {
+		t.Fatal("repository was called for a Team Member eligible-user request")
 	}
 }

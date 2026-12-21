@@ -89,6 +89,15 @@ func (*testProjectService) ListMembers(
 	return dto.ProjectMemberListResponse{}, nil
 }
 
+func (*testProjectService) ListEligibleMembers(
+	context.Context,
+	authdto.Principal,
+	uuid.UUID,
+	dto.EligibleMembersQuery,
+) (dto.EligibleMemberListResponse, error) {
+	return dto.EligibleMemberListResponse{}, nil
+}
+
 func (*testProjectService) AddMember(
 	context.Context,
 	authdto.Principal,

@@ -209,6 +209,27 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 		"user_id": teamB.ID.String(),
 	}), http.StatusNotFound)
 	requireStatus(t, get(projectPathA+"/members", adminAToken), http.StatusOK)
+	eligibleMembers := get(projectPathA+"/eligible-members?tenant_id="+adminB.TenantID.String(), adminAToken)
+	requireStatus(t, eligibleMembers, http.StatusOK)
+	var eligibleMemberList struct {
+		Users []struct {
+			User struct {
+				ID uuid.UUID `json:"id"`
+			} `json:"user"`
+		} `json:"users"`
+		Total int `json:"total"`
+	}
+	if err := json.Unmarshal(eligibleMembers.recorder.Body.Bytes(), &eligibleMemberList); err != nil {
+		t.Fatalf("decode eligible project members: %v", err)
+	}
+	if eligibleMemberList.Total != len(eligibleMemberList.Users) {
+		t.Fatalf("eligible members total = %d, returned %d rows", eligibleMemberList.Total, len(eligibleMemberList.Users))
+	}
+	for _, eligible := range eligibleMemberList.Users {
+		if eligible.User.ID == teamA.ID || eligible.User.ID == teamB.ID {
+			t.Fatalf("eligible member list included an existing or cross-tenant member: %+v", eligible.User)
+		}
+	}
 
 	projectPathB := "/api/v1/projects/" + projectB.ID.String()
 	requireStatus(t, post(projectPathB+"/members", adminBToken, map[string]string{

@@ -162,6 +162,18 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	if _, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userB.ID); !errors.Is(err, auth.ErrNotFound) {
 		t.Fatalf("cross-tenant project member addition error = %v, want not found", err)
 	}
+	eligible, eligibleTotal, err := repository.ListEligibleMembers(
+		ctx,
+		tenantA.ID,
+		created.Project.ID,
+		EligibleMemberFilters{Limit: 20},
+	)
+	if err != nil {
+		t.Fatalf("list eligible organization A project members: %v", err)
+	}
+	if eligibleTotal != 1 || len(eligible) != 1 || eligible[0].User.ID != userA.ID {
+		t.Fatalf("eligible members = %+v (total %d), want only same-tenant User A", eligible, eligibleTotal)
+	}
 	if _, err := client.Project.Create().
 		SetTenant(tenantA).
 		SetCreatedByID(memberB.ID).
@@ -200,5 +212,8 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	}
 	if total != 1 || len(listed) != 1 || listed[0].Project.ID != created.Project.ID {
 		t.Fatalf("Team Member project list = %d rows / total %d, want only assigned project A (second project %s)", len(listed), total, second.Project.ID)
+	}
+	if len(listed[0].ProjectManagers) != 1 || listed[0].ProjectManagers[0].ID != userA.ID {
+		t.Fatalf("listed project managers = %+v, want User A", listed[0].ProjectManagers)
 	}
 }

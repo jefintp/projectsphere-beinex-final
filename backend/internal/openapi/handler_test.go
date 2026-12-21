@@ -64,6 +64,7 @@ func TestOpenAPISpecIsValidYAMLAndDeclaresImplementedRoutes(t *testing.T) {
 		"/api/v1/projects":                               {"get", "post"},
 		"/api/v1/projects/{projectID}":                   {"get", "put", "delete"},
 		"/api/v1/projects/{projectID}/members":           {"get", "post"},
+		"/api/v1/projects/{projectID}/eligible-members":  {"get"},
 		"/api/v1/projects/{projectID}/members/{userID}":  {"delete"},
 		"/api/v1/tasks":                                  {"get", "post"},
 		"/api/v1/tasks/{taskID}":                         {"get", "put", "delete"},

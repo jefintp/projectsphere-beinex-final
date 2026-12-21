@@ -13,6 +13,7 @@ import (
 	"projectsphere/backend/ent/predicate"
 	projectmodel "projectsphere/backend/ent/project"
 	"projectsphere/backend/ent/projectmember"
+	"projectsphere/backend/ent/role"
 	"projectsphere/backend/ent/tenant"
 	"projectsphere/backend/ent/user"
 	"projectsphere/backend/internal/auth"
@@ -27,14 +28,21 @@ type Repository struct {
 }
 
 type ProjectRecord struct {
-	Project *ent.Project
-	Creator *ent.User
+	Project         *ent.Project
+	Creator         *ent.User
+	CreatorRole     string
+	ProjectManagers []*ent.User
 }
 
 type ProjectMemberRecord struct {
 	ProjectMember *ent.ProjectMember
 	User          *ent.User
 	RoleCode      string
+}
+
+type EligibleMemberRecord struct {
+	User     *ent.User
+	RoleCode string
 }
 
 type ProjectFilters struct {
@@ -44,6 +52,12 @@ type ProjectFilters struct {
 	SortOrder string
 	Offset    int
 	Limit     int
+}
+
+type EligibleMemberFilters struct {
+	Search string
+	Offset int
+	Limit  int
 }
 
 func New(client *ent.Client) *Repository {
@@ -83,6 +97,7 @@ func (r *Repository) CreateProject(
 			membership.StatusEQ(membership.StatusACTIVE),
 		).
 		WithUser().
+		WithRole().
 		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, auth.ErrForbidden
@@ -133,7 +148,7 @@ func (r *Repository) ListProjects(
 	}
 	projects, err := r.projectQuery(scope, filters).
 		WithCreatedBy(func(query *ent.MembershipQuery) {
-			query.WithUser()
+			query.WithUser().WithRole()
 		}).
 		Order(projectOrder(filters.SortBy, filters.SortOrder), ent.Asc(projectmodel.FieldID)).
 		Offset(filters.Offset).
@@ -146,6 +161,9 @@ func (r *Repository) ListProjects(
 	for _, item := range projects {
 		result = append(result, projectRecord(item))
 	}
+	if err := r.loadProjectManagers(ctx, scope.TenantID, result); err != nil {
+		return nil, 0, fmt.Errorf("load project managers: %w", err)
+	}
 	return result, total, nil
 }
 
@@ -156,7 +174,7 @@ func (r *Repository) GetProject(ctx context.Context, tenantID, projectID uuid.UU
 	item, err := r.client.Project.Query().
 		Where(projectmodel.IDEQ(projectID), projectmodel.TenantIDEQ(tenantID)).
 		WithCreatedBy(func(query *ent.MembershipQuery) {
-			query.WithUser()
+			query.WithUser().WithRole()
 		}).
 		Only(ctx)
 	if ent.IsNotFound(err) {
@@ -165,7 +183,11 @@ func (r *Repository) GetProject(ctx context.Context, tenantID, projectID uuid.UU
 	if err != nil {
 		return nil, fmt.Errorf("get tenant project: %w", err)
 	}
-	return projectRecord(item), nil
+	record := projectRecord(item)
+	if err := r.loadProjectManagers(ctx, tenantID, []*ProjectRecord{record}); err != nil {
+		return nil, fmt.Errorf("load project managers: %w", err)
+	}
+	return record, nil
 }
 
 func (r *Repository) UpdateProject(
@@ -273,6 +295,86 @@ func (r *Repository) ListMembers(
 			return nil, 0, err
 		}
 		result = append(result, record)
+	}
+	return result, total, nil
+}
+
+func (r *Repository) ListEligibleMembers(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	projectID uuid.UUID,
+	filters EligibleMemberFilters,
+) ([]*EligibleMemberRecord, int, error) {
+	if err := r.requireActiveTenant(ctx, tenantID); err != nil {
+		return nil, 0, err
+	}
+	projectEntity, err := r.client.Project.Query().
+		Where(projectmodel.IDEQ(projectID), projectmodel.TenantIDEQ(tenantID)).
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, 0, auth.ErrNotFound
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("verify project before listing eligible members: %w", err)
+	}
+	if projectEntity.Status == projectmodel.StatusARCHIVED {
+		return nil, 0, auth.ErrArchivedProject
+	}
+
+	activeMembers, err := r.client.ProjectMember.Query().
+		Where(
+			projectmember.TenantIDEQ(tenantID),
+			projectmember.ProjectIDEQ(projectID),
+			projectmember.StatusEQ(projectmember.StatusACTIVE),
+		).
+		Select(projectmember.FieldMembershipID).
+		All(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("load existing project memberships: %w", err)
+	}
+	existingMembershipIDs := make([]uuid.UUID, 0, len(activeMembers))
+	for _, member := range activeMembers {
+		existingMembershipIDs = append(existingMembershipIDs, member.MembershipID)
+	}
+
+	query := r.client.Membership.Query().Where(
+		membership.TenantIDEQ(tenantID),
+		membership.StatusEQ(membership.StatusACTIVE),
+		membership.HasRoleWith(role.TenantIDEQ(tenantID)),
+		membership.HasUserWith(user.IsActiveEQ(true)),
+	)
+	if len(existingMembershipIDs) > 0 {
+		query = query.Where(membership.IDNotIn(existingMembershipIDs...))
+	}
+	if search := strings.TrimSpace(filters.Search); search != "" {
+		query = query.Where(membership.HasUserWith(user.Or(
+			user.NameContainsFold(search),
+			user.EmailContainsFold(search),
+		)))
+	}
+	total, err := query.Count(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count eligible project members: %w", err)
+	}
+	eligible, err := query.
+		WithUser().
+		WithRole().
+		Order(membership.ByJoinedAt(), membership.ByID()).
+		Offset(filters.Offset).
+		Limit(filters.Limit).
+		All(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list eligible project members: %w", err)
+	}
+	result := make([]*EligibleMemberRecord, 0, len(eligible))
+	for _, member := range eligible {
+		if member.Edges.User == nil || member.Edges.Role == nil {
+			return nil, 0, errors.New("eligible membership is missing its user or role relation")
+		}
+		result = append(result, &EligibleMemberRecord{
+			User:     member.Edges.User,
+			RoleCode: member.Edges.Role.Code,
+		})
 	}
 	return result, total, nil
 }
@@ -456,10 +558,60 @@ func projectOrder(sortBy, sortOrder string) projectmodel.OrderOption {
 
 func projectRecord(item *ent.Project) *ProjectRecord {
 	record := &ProjectRecord{Project: item}
+	if item.Edges.CreatedBy != nil && item.Edges.CreatedBy.Edges.Role != nil {
+		record.CreatorRole = item.Edges.CreatedBy.Edges.Role.Code
+	}
 	if item.Edges.CreatedBy != nil && item.Edges.CreatedBy.Edges.User != nil {
 		record.Creator = item.Edges.CreatedBy.Edges.User
 	}
 	return record
+}
+
+func (r *Repository) loadProjectManagers(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	records []*ProjectRecord,
+) error {
+	if len(records) == 0 {
+		return nil
+	}
+	recordsByProjectID := make(map[uuid.UUID]*ProjectRecord, len(records))
+	projectIDs := make([]uuid.UUID, 0, len(records))
+	for _, record := range records {
+		recordsByProjectID[record.Project.ID] = record
+		projectIDs = append(projectIDs, record.Project.ID)
+	}
+	members, err := r.client.ProjectMember.Query().
+		Where(
+			projectmember.TenantIDEQ(tenantID),
+			projectmember.ProjectIDIn(projectIDs...),
+			projectmember.StatusEQ(projectmember.StatusACTIVE),
+			projectmember.HasMembershipWith(
+				membership.TenantIDEQ(tenantID),
+				membership.StatusEQ(membership.StatusACTIVE),
+				membership.HasRoleWith(
+					role.TenantIDEQ(tenantID),
+					role.CodeEQ(auth.RoleProjectManager),
+				),
+				membership.HasUserWith(user.IsActiveEQ(true)),
+			),
+		).
+		WithMembership(func(query *ent.MembershipQuery) {
+			query.WithUser()
+		}).
+		Order(projectmember.ByJoinedAt(), projectmember.ByID()).
+		All(ctx)
+	if err != nil {
+		return fmt.Errorf("query active project managers: %w", err)
+	}
+	for _, member := range members {
+		record, exists := recordsByProjectID[member.ProjectID]
+		if !exists || member.Edges.Membership == nil || member.Edges.Membership.Edges.User == nil {
+			return errors.New("project manager membership is missing its project or user relation")
+		}
+		record.ProjectManagers = append(record.ProjectManagers, member.Edges.Membership.Edges.User)
+	}
+	return nil
 }
 
 func projectMemberRecord(item *ent.ProjectMember) (*ProjectMemberRecord, error) {

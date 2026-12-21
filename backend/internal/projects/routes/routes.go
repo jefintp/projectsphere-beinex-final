@@ -36,6 +36,11 @@ func Register(
 	manage.POST("", projectHandler.CreateProject)
 	manage.PUT("/:projectID", middleware.RequireProjectAccess(authorizer), projectHandler.UpdateProject)
 	manage.DELETE("/:projectID", middleware.RequireProjectAccess(authorizer), projectHandler.ArchiveProject)
+	manage.GET(
+		"/:projectID/eligible-members",
+		middleware.RequireProjectAccess(authorizer),
+		projectHandler.ListEligibleMembers,
+	)
 	manage.POST(
 		"/:projectID/members",
 		middleware.RequireProjectAccess(authorizer),

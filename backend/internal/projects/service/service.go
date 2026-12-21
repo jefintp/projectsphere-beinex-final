@@ -21,6 +21,12 @@ type Repository interface {
 	UpdateProject(context.Context, uuid.UUID, uuid.UUID, string, string, string, *time.Time, *time.Time) (*repository.ProjectRecord, error)
 	ArchiveProject(context.Context, uuid.UUID, uuid.UUID) error
 	ListMembers(context.Context, uuid.UUID, uuid.UUID, int, int) ([]*repository.ProjectMemberRecord, int, error)
+	ListEligibleMembers(
+		context.Context,
+		uuid.UUID,
+		uuid.UUID,
+		repository.EligibleMemberFilters,
+	) ([]*repository.EligibleMemberRecord, int, error)
 	AddMember(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*repository.ProjectMemberRecord, error)
 	RemoveMember(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 }
@@ -234,6 +240,58 @@ func (s *Service) ListMembers(
 	return response, nil
 }
 
+func (s *Service) ListEligibleMembers(
+	ctx context.Context,
+	principal authdto.Principal,
+	projectID uuid.UUID,
+	query dto.EligibleMembersQuery,
+) (dto.EligibleMemberListResponse, error) {
+	query = normalizeEligibleMembersQuery(query)
+	if err := query.Validate(); err != nil {
+		return dto.EligibleMemberListResponse{}, auth.ErrInvalidRequest
+	}
+	if err := canManageProjects(principal); err != nil {
+		return dto.EligibleMemberListResponse{}, err
+	}
+	if err := s.authorizer.CanAccessProject(ctx, principal, projectID); err != nil {
+		return dto.EligibleMemberListResponse{}, err
+	}
+	tenantID, err := tenantID(principal)
+	if err != nil {
+		return dto.EligibleMemberListResponse{}, err
+	}
+	records, total, err := s.repository.ListEligibleMembers(
+		ctx,
+		tenantID,
+		projectID,
+		repository.EligibleMemberFilters{
+			Search: strings.TrimSpace(query.Search),
+			Offset: (query.Page - 1) * query.PageSize,
+			Limit:  query.PageSize,
+		},
+	)
+	if err != nil {
+		return dto.EligibleMemberListResponse{}, publicOrInternal(err)
+	}
+	response := dto.EligibleMemberListResponse{
+		Users:    make([]dto.EligibleMemberResponse, 0, len(records)),
+		Page:     query.Page,
+		PageSize: query.PageSize,
+		Total:    total,
+	}
+	for _, record := range records {
+		response.Users = append(response.Users, dto.EligibleMemberResponse{
+			User: dto.UserSummary{
+				ID:    record.User.ID,
+				Name:  record.User.Name,
+				Email: record.User.Email,
+			},
+			RoleCode: record.RoleCode,
+		})
+	}
+	return response, nil
+}
+
 func (s *Service) AddMember(
 	ctx context.Context,
 	principal authdto.Principal,
@@ -317,6 +375,22 @@ func projectResponse(record *repository.ProjectRecord) dto.ProjectResponse {
 			Email: record.Creator.Email,
 		}
 	}
+	if len(record.ProjectManagers) > 0 {
+		response.ProjectManagers = make([]dto.UserSummary, 0, len(record.ProjectManagers))
+		for _, manager := range record.ProjectManagers {
+			response.ProjectManagers = append(response.ProjectManagers, dto.UserSummary{
+				ID:    manager.ID,
+				Name:  manager.Name,
+				Email: manager.Email,
+			})
+		}
+	} else if record.Creator != nil && record.CreatorRole == auth.RoleProjectManager {
+		response.ProjectManagers = []dto.UserSummary{{
+			ID:    record.Creator.ID,
+			Name:  record.Creator.Name,
+			Email: record.Creator.Email,
+		}}
+	}
 	return response
 }
 
@@ -346,6 +420,16 @@ func normalizeProjectListQuery(query dto.ProjectListQuery) dto.ProjectListQuery 
 	}
 	if query.SortOrder == "" {
 		query.SortOrder = "desc"
+	}
+	return query
+}
+
+func normalizeEligibleMembersQuery(query dto.EligibleMembersQuery) dto.EligibleMembersQuery {
+	if query.Page == 0 {
+		query.Page = 1
+	}
+	if query.PageSize == 0 {
+		query.PageSize = dto.DefaultPageSize
 	}
 	return query
 }

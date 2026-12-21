@@ -21,6 +21,7 @@ All routes require `Authorization: Bearer <JWT>`. Tenant context is derived from
 | `DELETE` | `/api/v1/projects/{projectID}` | Archive the project (does not physically delete it) |
 | `POST` | `/api/v1/projects/{projectID}/members` | Add or reactivate a project member |
 | `GET` | `/api/v1/projects/{projectID}/members` | List active project members |
+| `GET` | `/api/v1/projects/{projectID}/eligible-members` | List active tenant users not already in the project |
 | `DELETE` | `/api/v1/projects/{projectID}/members/{userID}` | Remove a project member |
 
 Create request:
@@ -49,6 +50,31 @@ Add-member request:
 
 ```json
 {"user_id": "d4a0b7f9-3a4b-4c0c-957f-1cc32e0c9091"}
+```
+
+Eligible-member listing is available only to Organization Admins and Project Managers. It supports `q`, `page`, and
+`page_size`; results are derived from active memberships in the authenticated tenant and exclude active project members.
+Project responses include active Project Manager members in `project_managers`. When no manager is assigned and the
+project creator is a Project Manager, the creator is used as the displayed manager.
+
+Eligible-member response:
+
+```json
+{
+  "users": [
+    {
+      "user": {
+        "id": "d4a0b7f9-3a4b-4c0c-957f-1cc32e0c9091",
+        "name": "Alex Chen",
+        "email": "alex@example.com"
+      },
+      "role_code": "TEAM_MEMBER"
+    }
+  ],
+  "page": 1,
+  "page_size": 20,
+  "total": 1
+}
 ```
 
 Successful creation returns `201`; reads and updates return `200`; archive/removal return `204`. Invalid input returns `400`, unauthenticated requests `401`, disallowed actions `403`, unavailable or cross-tenant resources `404`, and duplicate membership `409`.

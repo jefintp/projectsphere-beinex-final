@@ -1,5 +1,139 @@
-<section class="feature-page">
-  <p class="eyebrow">WORK</p>
-  <h1>Projects</h1>
-  <p>Project screens and API integration will be added in a later feature pass.</p>
+<section class="projects-page" aria-labelledby="projects-title">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">WORKSPACE</p>
+      <h1 id="projects-title">Projects</h1>
+      <p class="page-description">Find and manage projects across your organization.</p>
+    </div>
+    @if (canManage()) {
+      <a class="primary-link" routerLink="/projects/new">Create project</a>
+    }
+  </header>
+
+  <form class="filter-panel" [formGroup]="filters" (ngSubmit)="search()">
+    <label class="search-field">
+      <span>Search projects</span>
+      <input formControlName="q" type="search" placeholder="Search by name or description" />
+    </label>
+    <label>
+      <span>Status</span>
+      <select formControlName="status">
+        <option value="">All statuses</option>
+        <option value="PLANNED">Planned</option>
+        <option value="ACTIVE">Active</option>
+        <option value="ON_HOLD">On hold</option>
+        <option value="COMPLETED">Completed</option>
+        <option value="ARCHIVED">Archived</option>
+      </select>
+    </label>
+    <label>
+      <span>Sort by</span>
+      <select formControlName="sort_by">
+        <option value="updated_at">Recently updated</option>
+        <option value="name">Name</option>
+        <option value="created_at">Date created</option>
+        <option value="start_date">Start date</option>
+      </select>
+    </label>
+    <label>
+      <span>Order</span>
+      <select formControlName="sort_order">
+        <option value="desc">Descending</option>
+        <option value="asc">Ascending</option>
+      </select>
+    </label>
+    <button class="secondary-button" type="submit" [disabled]="loading()">Apply</button>
+  </form>
+
+  @if (successMessage(); as message) {
+    <p class="state-message state-success" role="status">{{ message }}</p>
+  }
+
+  @if (loading()) {
+    <p class="state-message" aria-live="polite">Loading projects...</p>
+  } @else if (errorMessage(); as message) {
+    <div class="state-message state-error" role="alert">
+      <span>{{ message }}</span>
+      <button class="secondary-button" type="button" (click)="loadProjects()">Try again</button>
+    </div>
+  } @else if (projects().length === 0) {
+    <div class="empty-panel">
+      <h2>No projects found</h2>
+      <p>Try changing your search or filters. New projects will appear here.</p>
+      @if (canManage()) {
+        <a class="primary-link" routerLink="/projects/new">Create a project</a>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Project</th>
+            <th scope="col">Status</th>
+            <th scope="col">Dates</th>
+            <th scope="col">Project manager</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (project of projects(); track project.id) {
+            <tr>
+              <td>
+                <a class="project-name" [routerLink]="['/projects', project.id]">{{ project.name }}</a>
+                <p class="project-description">{{ project.description || 'No description provided.' }}</p>
+              </td>
+              <td>
+                <span class="status-badge" [class]="'status-badge status-' + project.status.toLowerCase()">{{
+                  statusLabel(project.status)
+                }}</span>
+              </td>
+              <td>
+                <span>{{ project.start_date ? (project.start_date | date: 'mediumDate') : 'No start date' }}</span>
+                <small>{{ project.end_date ? 'Due ' + (project.end_date | date: 'mediumDate') : 'No end date' }}</small>
+              </td>
+              <td>{{ managerNames(project) }}</td>
+              <td class="row-actions">
+                <a class="text-link" [routerLink]="['/projects', project.id]">View</a>
+                @if (canManage() && project.status !== 'ARCHIVED') {
+                  <a class="text-link" [routerLink]="['/projects', project.id, 'edit']">Edit</a>
+                  <button
+                    class="text-button"
+                    type="button"
+                    [disabled]="loading() || archivingProjectId() !== null"
+                    (click)="archive(project)"
+                  >
+                    {{ archivingProjectId() === project.id ? 'Archiving...' : 'Archive' }}
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="pagination" aria-label="Project list pages">
+      <span>{{ total() }} project{{ total() === 1 ? '' : 's' }}</span>
+      <div>
+        <button
+          class="secondary-button"
+          type="button"
+          [disabled]="page() <= 1 || loading()"
+          (click)="changePage(page() - 1)"
+        >
+          Previous
+        </button>
+        <span aria-live="polite">Page {{ page() }} of {{ pageCount() }}</span>
+        <button
+          class="secondary-button"
+          type="button"
+          [disabled]="page() >= pageCount() || loading()"
+          (click)="changePage(page() + 1)"
+        >
+          Next
+        </button>
+      </div>
+    </nav>
+  }
 </section>

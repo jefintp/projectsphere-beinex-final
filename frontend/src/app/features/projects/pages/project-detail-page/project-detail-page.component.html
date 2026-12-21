@@ -1,0 +1,196 @@
+<section class="project-detail-page" aria-labelledby="project-title">
+  <a class="back-link" routerLink="/projects">← Back to projects</a>
+
+  @if (loading()) {
+    <p class="state-message" aria-live="polite">Loading project details...</p>
+  } @else if (errorMessage(); as message) {
+    <div class="state-message state-error" role="alert">
+      <span>{{ message }}</span>
+      <button class="secondary-button" type="button" (click)="loadProject()">Try again</button>
+    </div>
+  } @else if (project(); as currentProject) {
+    <header class="project-header">
+      <div>
+        <p class="eyebrow">PROJECT DETAILS</p>
+        <div class="title-row">
+          <h1 id="project-title">{{ currentProject.name }}</h1>
+          <span class="status-badge" [class]="'status-badge status-' + currentProject.status.toLowerCase()">
+            {{ currentProject.status.replaceAll('_', ' ').toLowerCase() }}
+          </span>
+        </div>
+        <p class="project-description">{{ currentProject.description || 'No description provided.' }}</p>
+      </div>
+      @if (canManage() && currentProject.status !== 'ARCHIVED') {
+        <a class="secondary-button" [routerLink]="['/projects', currentProject.id, 'edit']">Edit project</a>
+      }
+    </header>
+
+    @if (successMessage(); as message) {
+      <p class="state-message state-success" role="status">{{ message }}</p>
+    }
+
+    <section class="overview-grid" aria-label="Project overview">
+      <article class="overview-card">
+        <span>Start date</span>
+        <strong>{{ currentProject.start_date ? (currentProject.start_date | date: 'mediumDate') : 'Not set' }}</strong>
+      </article>
+      <article class="overview-card">
+        <span>End date</span>
+        <strong>{{ currentProject.end_date ? (currentProject.end_date | date: 'mediumDate') : 'Not set' }}</strong>
+      </article>
+      <article class="overview-card">
+        <span>Project manager{{ (currentProject.project_managers?.length ?? 0) === 1 ? '' : 's' }}</span>
+        @if (currentProject.project_managers?.length) {
+          @for (manager of currentProject.project_managers; track manager.id) {
+            <strong>{{ manager.name }}</strong>
+          }
+        } @else {
+          <strong>Not assigned</strong>
+        }
+      </article>
+      <article class="overview-card progress-card">
+        <span>Task progress</span>
+        <div class="progress-row">
+          <progress [value]="progress()" max="100" [attr.aria-label]="'Project task progress ' + progress() + '%'">
+            {{ progress() }}%
+          </progress>
+          <strong>{{ progress() }}%</strong>
+        </div>
+        <small>{{ completedTasks() }} of {{ totalTasks() }} tasks complete</small>
+      </article>
+    </section>
+
+    <div class="detail-grid">
+      <section class="detail-panel" aria-labelledby="members-title">
+        <header class="section-header">
+          <div>
+            <p class="eyebrow">COLLABORATION</p>
+            <h2 id="members-title">
+              Project members <span>({{ totalMembers() }})</span>
+            </h2>
+          </div>
+        </header>
+
+        @if (canManage() && currentProject.status !== 'ARCHIVED') {
+          <form class="eligible-search" [formGroup]="eligibleSearch" (ngSubmit)="searchEligibleMembers()">
+            <label>
+              <span>Find organization users to add</span>
+              <input formControlName="q" type="search" placeholder="Search by name or email" />
+            </label>
+            <button class="secondary-button" type="submit" [disabled]="eligibleLoading()">Search users</button>
+          </form>
+
+          @if (eligibleLoading()) {
+            <p class="subtle-message" aria-live="polite">Loading eligible users...</p>
+          } @else if (eligibleError(); as message) {
+            <p class="state-message state-error" role="alert">{{ message }}</p>
+          } @else if (eligibleMembers().length === 0) {
+            <p class="subtle-message">No eligible organization users match this search.</p>
+          } @else {
+            <div class="add-member-row">
+              <label>
+                <span>Choose a user</span>
+                <select [value]="selectedUserId()" (change)="selectMember($event)" [disabled]="memberLoading()">
+                  <option value="">Select a user...</option>
+                  @for (eligible of eligibleMembers(); track eligible.user.id) {
+                    <option [value]="eligible.user.id">{{ eligible.user.name }} · {{ eligible.role_code }}</option>
+                  }
+                </select>
+              </label>
+              <button
+                class="primary-button"
+                type="button"
+                [disabled]="!selectedUserId() || memberLoading()"
+                (click)="addMember()"
+              >
+                Add member
+              </button>
+            </div>
+          }
+        }
+
+        @if (memberError(); as message) {
+          <p class="state-message state-error" role="alert">{{ message }}</p>
+        }
+
+        @if (members().length === 0) {
+          <p class="subtle-message">No members have been added to this project.</p>
+        } @else {
+          <ul class="member-list">
+            @for (member of members(); track member.id) {
+              <li>
+                <div>
+                  <strong>{{ member.user.name }}</strong>
+                  <span>{{ member.user.email }} · {{ member.role_code.replaceAll('_', ' ').toLowerCase() }}</span>
+                </div>
+                @if (canManage() && currentProject.status !== 'ARCHIVED') {
+                  <button class="text-button" type="button" [disabled]="memberLoading()" (click)="removeMember(member)">
+                    Remove
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+          @if (memberPageCount() > 1) {
+            <nav class="member-pagination" aria-label="Project member pages">
+              <button
+                class="secondary-button"
+                type="button"
+                [disabled]="memberPage() <= 1 || memberLoading()"
+                (click)="changeMemberPage(memberPage() - 1)"
+              >
+                Previous
+              </button>
+              <span>Page {{ memberPage() }} of {{ memberPageCount() }}</span>
+              <button
+                class="secondary-button"
+                type="button"
+                [disabled]="memberPage() >= memberPageCount() || memberLoading()"
+                (click)="changeMemberPage(memberPage() + 1)"
+              >
+                Next
+              </button>
+            </nav>
+          }
+        }
+      </section>
+
+      <section class="detail-panel" aria-labelledby="tasks-title">
+        <header class="section-header">
+          <div>
+            <p class="eyebrow">DELIVERY</p>
+            <h2 id="tasks-title">
+              Project tasks <span>({{ totalTasks() }})</span>
+            </h2>
+          </div>
+          <a class="text-link" routerLink="/tasks">View tasks</a>
+        </header>
+        @if (tasks().length === 0) {
+          <p class="subtle-message">No tasks have been created for this project yet.</p>
+        } @else {
+          <ul class="task-list">
+            @for (task of tasks(); track task.id) {
+              <li>
+                <div>
+                  <strong>{{ task.title }}</strong>
+                  <span>{{ task.assigned_user?.name || 'Unassigned' }}</span>
+                </div>
+                <div class="task-meta">
+                  <span class="status-badge">{{ taskStatusLabel(task.status) }}</span>
+                  @if (task.due_date) {
+                    <time [attr.datetime]="task.due_date">Due {{ task.due_date | date: 'mediumDate' }}</time>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+          @if (totalTasks() > tasks().length) {
+            <p class="subtle-message">
+              Showing the latest {{ tasks().length }} tasks. Use Tasks to view the full list.
+            </p>
+          }
+        }
+      </section>
+    </div>
+  }
+</section>

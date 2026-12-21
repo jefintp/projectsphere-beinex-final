@@ -505,6 +505,37 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/projects/{projectID}/eligible-members:
+    get:
+      tags: [Projects]
+      summary: List eligible organization users for a project
+      description: |
+        Organization Admin and Project Manager only. Returns active users from the authenticated tenant who are not
+        already active project members. Tenant identifiers supplied by the client are not used.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectID'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paginated eligible tenant users.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EligibleMemberListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/v1/projects/{projectID}/members/{userID}:
     delete:
       tags: [Projects]
@@ -1197,6 +1228,10 @@ components:
         end_date:
           type: string
           format: date
+        project_managers:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserSummary'
         created_by:
           $ref: '#/components/schemas/UserSummary'
         created_at:
@@ -1301,6 +1336,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProjectMember'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    EligibleMember:
+      type: object
+      required: [user, role_code]
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        role_code:
+          type: string
+          enum: [ORGANIZATION_ADMIN, PROJECT_MANAGER, TEAM_MEMBER]
+    EligibleMemberListResponse:
+      type: object
+      required: [users, page, page_size, total]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/EligibleMember'
         page:
           type: integer
         page_size:

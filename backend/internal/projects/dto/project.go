@@ -80,16 +80,17 @@ func (q ProjectListQuery) Validate() error {
 }
 
 type ProjectResponse struct {
-	ID          uuid.UUID    `json:"id"`
-	TenantID    uuid.UUID    `json:"tenant_id"`
-	Name        string       `json:"name"`
-	Description string       `json:"description"`
-	Status      string       `json:"status"`
-	StartDate   *string      `json:"start_date,omitempty"`
-	EndDate     *string      `json:"end_date,omitempty"`
-	CreatedBy   *UserSummary `json:"created_by,omitempty"`
-	CreatedAt   time.Time    `json:"created_at"`
-	UpdatedAt   time.Time    `json:"updated_at"`
+	ID              uuid.UUID     `json:"id"`
+	TenantID        uuid.UUID     `json:"tenant_id"`
+	Name            string        `json:"name"`
+	Description     string        `json:"description"`
+	Status          string        `json:"status"`
+	StartDate       *string       `json:"start_date,omitempty"`
+	EndDate         *string       `json:"end_date,omitempty"`
+	ProjectManagers []UserSummary `json:"project_managers,omitempty"`
+	CreatedBy       *UserSummary  `json:"created_by,omitempty"`
+	CreatedAt       time.Time     `json:"created_at"`
+	UpdatedAt       time.Time     `json:"updated_at"`
 }
 
 type ProjectListResponse struct {
@@ -129,6 +130,31 @@ type ProjectMemberListResponse struct {
 	Page     int                     `json:"page"`
 	PageSize int                     `json:"page_size"`
 	Total    int                     `json:"total"`
+}
+
+type EligibleMembersQuery struct {
+	Search   string
+	Page     int
+	PageSize int
+}
+
+func (q EligibleMembersQuery) Validate() error {
+	if len(strings.TrimSpace(q.Search)) > 100 {
+		return errors.New("search must be at most 100 characters")
+	}
+	return ValidatePagination(q.Page, q.PageSize)
+}
+
+type EligibleMemberResponse struct {
+	User     UserSummary `json:"user"`
+	RoleCode string      `json:"role_code"`
+}
+
+type EligibleMemberListResponse struct {
+	Users    []EligibleMemberResponse `json:"users"`
+	Page     int                      `json:"page"`
+	PageSize int                      `json:"page_size"`
+	Total    int                      `json:"total"`
 }
 
 func ValidatePagination(page, pageSize int) error {
