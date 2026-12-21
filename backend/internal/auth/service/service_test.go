@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +24,13 @@ import (
 type registrationRepository struct {
 	email        string
 	passwordHash string
+	registerErr  error
+	account      *repository.Account
+	findErr      error
+	sessionID    uuid.UUID
+	sessionUser  uuid.UUID
+	sessionUntil time.Time
+	sessionErr   error
 }
 
 func (r *registrationRepository) Register(
@@ -33,6 +43,9 @@ func (r *registrationRepository) Register(
 ) (repository.Registration, error) {
 	r.email = email
 	r.passwordHash = passwordHash
+	if r.registerErr != nil {
+		return repository.Registration{}, r.registerErr
+	}
 	return repository.Registration{
 		UserID:      uuid.New(),
 		TenantID:    uuid.New(),
@@ -43,12 +56,20 @@ func (r *registrationRepository) Register(
 	}, nil
 }
 
-func (*registrationRepository) FindAccountByEmail(context.Context, string) (*repository.Account, error) {
-	return nil, nil
+func (r *registrationRepository) FindAccountByEmail(_ context.Context, email string) (*repository.Account, error) {
+	r.email = email
+	return r.account, r.findErr
 }
 
-func (*registrationRepository) CreateSession(context.Context, uuid.UUID, uuid.UUID, time.Time) error {
-	return nil
+func (r *registrationRepository) CreateSession(
+	_ context.Context,
+	sessionID, userID uuid.UUID,
+	expiresAt time.Time,
+) error {
+	r.sessionID = sessionID
+	r.sessionUser = userID
+	r.sessionUntil = expiresAt
+	return r.sessionErr
 }
 
 func (*registrationRepository) ResolveSession(context.Context, dto.TokenClaims) (dto.Principal, error) {
@@ -87,6 +108,132 @@ func TestRegisterNormalizesEmailAndStoresOnlyPasswordHash(t *testing.T) {
 	}
 	if profile.Role != "ORGANIZATION_ADMIN" || profile.TenantID == nil {
 		t.Fatalf("registration profile lacks the initial organization role: %+v", profile)
+	}
+}
+
+func TestRegisterRejectsMissingFieldsAndMapsDuplicateRegistration(t *testing.T) {
+	manager, err := token.NewManager([]byte("0123456789abcdef0123456789abcdef"), "projectsphere-test", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := &registrationRepository{}
+	authService := New(repo, manager)
+
+	if _, err := authService.Register(context.Background(), dto.RegisterRequest{}); err != auth.ErrInvalidRequest {
+		t.Fatalf("Register() error for missing fields = %v, want invalid request", err)
+	}
+	if repo.email != "" {
+		t.Fatal("repository was called for a registration with missing fields")
+	}
+
+	repo.registerErr = auth.ErrConflict
+	_, err = authService.Register(context.Background(), dto.RegisterRequest{
+		OrganizationName: "Example Org",
+		AdminName:        "Admin User",
+		Email:            "admin@example.com",
+		Password:         "long-enough-password",
+	})
+	if err != auth.ErrConflict {
+		t.Fatalf("Register() duplicate error = %v, want conflict", err)
+	}
+}
+
+func TestLoginIssuesTokenFromStoredIdentityAndHidesPasswordData(t *testing.T) {
+	password := "long-enough-password"
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenantID := uuid.New()
+	account := &repository.Account{
+		User: &ent.User{
+			ID:           uuid.New(),
+			Name:         "Team Member",
+			Email:        "member@example.com",
+			PasswordHash: string(passwordHash),
+			IsActive:     true,
+		},
+		Memberships: []*ent.Membership{{
+			TenantID: tenantID,
+			Status:   membership.StatusACTIVE,
+			Edges: ent.MembershipEdges{
+				Tenant: &ent.Tenant{ID: tenantID, Name: "Example Org", Status: tenant.StatusACTIVE},
+				Role:   &ent.Role{Code: "TEAM_MEMBER"},
+			},
+		}},
+	}
+	repo := &registrationRepository{account: account}
+	manager, err := token.NewManager([]byte("0123456789abcdef0123456789abcdef"), "projectsphere-test", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authService := New(repo, manager)
+
+	response, err := authService.Login(context.Background(), dto.LoginRequest{
+		Email:    " MEMBER@Example.com ",
+		Password: password,
+	})
+	if err != nil {
+		t.Fatalf("Login() error = %v", err)
+	}
+	if repo.email != "member@example.com" || repo.sessionUser != account.User.ID ||
+		repo.sessionID == uuid.Nil || repo.sessionUntil.IsZero() {
+		t.Fatal("login did not use normalized email and persist a server-issued session")
+	}
+	claims, err := manager.Parse(response.AccessToken)
+	if err != nil {
+		t.Fatalf("Parse(login token) error = %v", err)
+	}
+	if claims.Subject != account.User.ID.String() || claims.Role != "TEAM_MEMBER" ||
+		claims.TenantID == nil || *claims.TenantID != tenantID || claims.ID != repo.sessionID.String() {
+		t.Fatalf("JWT claims did not match the stored account identity: %+v", claims)
+	}
+	if response.User.Role != "TEAM_MEMBER" || response.User.TenantID == nil ||
+		*response.User.TenantID != tenantID {
+		t.Fatalf("login response has unexpected profile: %+v", response.User)
+	}
+	encoded, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.ToLower(string(encoded)), "password") ||
+		strings.Contains(string(encoded), string(passwordHash)) {
+		t.Fatalf("login response exposed password data: %s", encoded)
+	}
+}
+
+func TestLoginRejectsInvalidCredentialsAndRepositoryFailures(t *testing.T) {
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte("long-enough-password"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := &registrationRepository{account: &repository.Account{User: &ent.User{
+		ID: uuid.New(), Email: "member@example.com", PasswordHash: string(passwordHash), IsActive: true,
+	}}}
+	manager, err := token.NewManager([]byte("0123456789abcdef0123456789abcdef"), "projectsphere-test", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authService := New(repo, manager)
+
+	_, err = authService.Login(context.Background(), dto.LoginRequest{
+		Email: "member@example.com", Password: "wrong-password",
+	})
+	if err != auth.ErrInvalidLogin {
+		t.Fatalf("Login() wrong-password error = %v, want invalid credentials", err)
+	}
+	if repo.sessionID != uuid.Nil {
+		t.Fatal("login created a session for invalid credentials")
+	}
+
+	repo.findErr = errors.New("database unavailable")
+	_, err = authService.Login(context.Background(), dto.LoginRequest{
+		Email: "member@example.com", Password: "long-enough-password",
+	})
+	var publicError *auth.Error
+	if !errors.As(err, &publicError) || publicError.Status != 500 ||
+		publicError.Message != auth.ErrInternal.Message {
+		t.Fatalf("Login() repository failure = %v, want generic internal error", err)
 	}
 }
 

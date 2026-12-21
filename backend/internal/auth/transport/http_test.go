@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -32,5 +33,25 @@ func TestBindJSONRejectsClientSuppliedAuthorizationContext(t *testing.T) {
 	router.ServeHTTP(response, request)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
+	}
+}
+
+func TestWriteErrorHidesDatabaseDetails(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.GET("/", func(c *gin.Context) {
+		WriteError(c, errors.New("database password rejected"))
+	})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if response.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusInternalServerError)
+	}
+	if strings.Contains(response.Body.String(), "database password rejected") {
+		t.Fatalf("response leaked internal database error: %s", response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), "internal_error") {
+		t.Fatalf("response did not use the generic internal error contract: %s", response.Body.String())
 	}
 }

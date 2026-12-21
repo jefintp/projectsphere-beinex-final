@@ -1,0 +1,643 @@
+package integration
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"projectsphere/backend/ent"
+	"projectsphere/backend/ent/membership"
+	"projectsphere/backend/ent/project"
+	taskModel "projectsphere/backend/ent/task"
+	"projectsphere/backend/ent/user"
+	"projectsphere/backend/internal/auth"
+	projectAuthorization "projectsphere/backend/internal/auth/authorization"
+	authHandler "projectsphere/backend/internal/auth/handler"
+	authRepository "projectsphere/backend/internal/auth/repository"
+	authRoutes "projectsphere/backend/internal/auth/routes"
+	authService "projectsphere/backend/internal/auth/service"
+	"projectsphere/backend/internal/auth/token"
+	orgHandler "projectsphere/backend/internal/organization/handler"
+	orgRepository "projectsphere/backend/internal/organization/repository"
+	orgRoutes "projectsphere/backend/internal/organization/routes"
+	orgService "projectsphere/backend/internal/organization/service"
+	projectHandler "projectsphere/backend/internal/projects/handler"
+	projectRepository "projectsphere/backend/internal/projects/repository"
+	projectRoutes "projectsphere/backend/internal/projects/routes"
+	projectService "projectsphere/backend/internal/projects/service"
+	taskHandler "projectsphere/backend/internal/tasks/handler"
+	taskRepository "projectsphere/backend/internal/tasks/repository"
+	taskRoutes "projectsphere/backend/internal/tasks/routes"
+	taskService "projectsphere/backend/internal/tasks/service"
+)
+
+const integrationPassword = "correct-horse-battery-2026"
+
+type integrationResponse struct {
+	recorder *httptest.ResponseRecorder
+}
+
+func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
+	dsn := os.Getenv("PROJECTSPHERE_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set PROJECTSPHERE_TEST_DATABASE_URL to a disposable migrated PostgreSQL database")
+	}
+	gin.SetMode(gin.TestMode)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	sqlDB, err := sql.Open("pgx", dsn)
+	if err != nil {
+		t.Fatalf("open integration-test database: %v", err)
+	}
+	sqlDB.SetMaxOpenConns(8)
+	if err := sqlDB.PingContext(ctx); err != nil {
+		_ = sqlDB.Close()
+		t.Fatalf("connect to integration-test database: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := sqlDB.Close(); err != nil {
+			t.Errorf("close integration-test database: %v", err)
+		}
+	})
+	client := ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, sqlDB)))
+	t.Cleanup(func() {
+		if err := client.Close(); err != nil {
+			t.Errorf("close Ent integration client: %v", err)
+		}
+	})
+
+	emails := map[string]string{
+		"adminA": "admin-a-" + uuid.NewString() + "@integration.test",
+		"teamA":  "team-a-" + uuid.NewString() + "@integration.test",
+		"spareA": "spare-a-" + uuid.NewString() + "@integration.test",
+		"adminB": "admin-b-" + uuid.NewString() + "@integration.test",
+		"teamB":  "team-b-" + uuid.NewString() + "@integration.test",
+	}
+	tenantIDs := make([]uuid.UUID, 0, 2)
+	t.Cleanup(func() {
+		cleanupIntegrationFixtures(t, sqlDB, tenantIDs, emails)
+	})
+
+	router := integrationRouter(t, client)
+	post := func(path, bearer string, body any) *integrationResponse {
+		return callAPI(t, ctx, router, http.MethodPost, path, bearer, body)
+	}
+	get := func(path, bearer string) *integrationResponse {
+		return callAPI(t, ctx, router, http.MethodGet, path, bearer, nil)
+	}
+	put := func(path, bearer string, body any) *integrationResponse {
+		return callAPI(t, ctx, router, http.MethodPut, path, bearer, body)
+	}
+	patch := func(path, bearer string, body any) *integrationResponse {
+		return callAPI(t, ctx, router, http.MethodPatch, path, bearer, body)
+	}
+	deleteRequest := func(path, bearer string) *integrationResponse {
+		return callAPI(t, ctx, router, http.MethodDelete, path, bearer, nil)
+	}
+
+	requireStatus(t, post("/api/v1/auth/register", "", map[string]string{}), http.StatusBadRequest)
+	requireStatus(t, post("/api/v1/auth/register", "", map[string]string{
+		"organization_name": "Rejected Organization",
+		"admin_name":        "Rejected Admin",
+		"email":             "rejected-" + uuid.NewString() + "@integration.test",
+		"password":          integrationPassword,
+		"tenant_id":         uuid.NewString(),
+	}), http.StatusBadRequest)
+
+	adminA := registerOrganization(t, post, "Integration Organization A", emails["adminA"])
+	tenantIDs = append(tenantIDs, adminA.TenantID)
+	registerDuplicate := post("/api/v1/auth/register", "", map[string]string{
+		"organization_name": "Duplicate Organization",
+		"admin_name":        "Duplicate Admin",
+		"email":             " " + upperASCII(emails["adminA"]) + " ",
+		"password":          integrationPassword,
+	})
+	requireStatus(t, registerDuplicate, http.StatusConflict)
+
+	adminB := registerOrganization(t, post, "Integration Organization B", emails["adminB"])
+	tenantIDs = append(tenantIDs, adminB.TenantID)
+
+	requireStatus(t, post("/api/v1/auth/login", "", map[string]string{
+		"email": emails["adminA"], "password": "incorrect-password",
+	}), http.StatusUnauthorized)
+	adminAToken := login(t, post, emails["adminA"], integrationPassword)
+	adminBToken := login(t, post, emails["adminB"], integrationPassword)
+	requireStatus(t, get("/api/v1/auth/me", ""), http.StatusUnauthorized)
+	requireStatus(t, get("/api/v1/auth/me", "not-a-valid-jwt"), http.StatusUnauthorized)
+	requireStatus(t, get("/api/v1/auth/me", adminAToken), http.StatusOK)
+
+	orgProfile := get("/api/v1/organization", adminAToken)
+	requireStatus(t, orgProfile, http.StatusOK)
+	requireStatus(t, patch("/api/v1/organization", adminAToken, map[string]string{
+		"name": "Integration Organization A Updated",
+	}), http.StatusOK)
+	requireStatus(t, patch("/api/v1/organization", adminAToken, map[string]string{
+		"name": "Tenant override", "tenant_id": adminB.TenantID.String(),
+	}), http.StatusBadRequest)
+
+	teamA := createOrganizationUser(t, post, adminAToken, emails["teamA"], "Team A")
+	requireStatus(t, post("/api/v1/organization/users", adminAToken, map[string]string{
+		"name": "Duplicate Team A", "email": emails["teamA"],
+		"password": integrationPassword, "role_code": auth.RoleTeamMember,
+	}), http.StatusConflict)
+	requireStatus(t, post("/api/v1/organization/users", adminAToken, map[string]string{
+		"name": "Escalation", "email": "elevate-" + uuid.NewString() + "@integration.test",
+		"password": integrationPassword, "role_code": auth.RoleSuperAdmin,
+	}), http.StatusBadRequest)
+	requireStatus(t, patch("/api/v1/organization/users/"+teamA.ID.String(), adminAToken, map[string]string{
+		"name": "Updated Team A", "email": emails["teamA"],
+	}), http.StatusOK)
+	requireStatus(t, patch("/api/v1/organization/users/"+teamA.ID.String()+"/role", adminAToken, map[string]string{
+		"role_code": auth.RoleProjectManager,
+	}), http.StatusOK)
+	requireStatus(t, patch("/api/v1/organization/users/"+teamA.ID.String()+"/role", adminAToken, map[string]string{
+		"role_code": auth.RoleTeamMember,
+	}), http.StatusOK)
+	spareA := createOrganizationUser(t, post, adminAToken, emails["spareA"], "Spare A")
+	requireStatus(t, post("/api/v1/organization/users/"+spareA.ID.String()+"/deactivate", adminAToken, nil), http.StatusOK)
+	requireStatus(t, post("/api/v1/auth/login", "", map[string]string{
+		"email": emails["spareA"], "password": integrationPassword,
+	}), http.StatusUnauthorized)
+
+	teamAToken := login(t, post, emails["teamA"], integrationPassword)
+	requireStatus(t, get("/api/v1/organization/users", teamAToken), http.StatusForbidden)
+	requireStatus(t, post("/api/v1/projects", teamAToken, map[string]string{"name": "Forbidden"}), http.StatusForbidden)
+
+	teamB := createOrganizationUser(t, post, adminBToken, emails["teamB"], "Team B")
+	requireStatus(t, patch("/api/v1/organization/users/"+teamB.ID.String(), adminAToken, map[string]string{
+		"name": "Cross-tenant edit", "email": emails["teamB"],
+	}), http.StatusNotFound)
+	requireStatus(t, post("/api/v1/organization/users/"+teamB.ID.String()+"/deactivate", adminAToken, nil), http.StatusNotFound)
+	projectA := createProject(t, post, adminAToken, "Project A")
+	projectB := createProject(t, post, adminBToken, "Project B")
+	requireStatus(t, put("/api/v1/projects/"+projectA.ID.String(), adminAToken, map[string]any{
+		"name": "Project A Updated", "description": "Updated project description",
+		"status": "ACTIVE",
+	}), http.StatusOK)
+	requireStatus(t, get("/api/v1/projects/"+projectA.ID.String(), adminAToken), http.StatusOK)
+	requireStatus(t, post("/api/v1/projects", adminAToken, map[string]string{
+		"name": "Spoofed", "tenant_id": adminB.TenantID.String(),
+	}), http.StatusBadRequest)
+	requireStatus(t, post("/api/v1/projects", adminAToken, map[string]string{}), http.StatusBadRequest)
+
+	projectPathA := "/api/v1/projects/" + projectA.ID.String()
+	requireStatus(t, post(projectPathA+"/members", adminAToken, map[string]string{
+		"user_id": teamA.ID.String(),
+	}), http.StatusCreated)
+	requireStatus(t, post(projectPathA+"/members", adminAToken, map[string]string{
+		"user_id": teamA.ID.String(),
+	}), http.StatusConflict)
+	requireStatus(t, post(projectPathA+"/members", adminAToken, map[string]string{
+		"user_id": teamB.ID.String(),
+	}), http.StatusNotFound)
+	requireStatus(t, get(projectPathA+"/members", adminAToken), http.StatusOK)
+
+	projectPathB := "/api/v1/projects/" + projectB.ID.String()
+	requireStatus(t, post(projectPathB+"/members", adminBToken, map[string]string{
+		"user_id": teamB.ID.String(),
+	}), http.StatusCreated)
+
+	taskA := createTask(t, post, adminAToken, projectA.ID, teamA.ID, "Task A")
+	taskB := createTask(t, post, adminBToken, projectB.ID, teamB.ID, "Task B")
+	taskPathA := "/api/v1/tasks/" + taskA.ID.String()
+	taskPathB := "/api/v1/tasks/" + taskB.ID.String()
+	requireStatus(t, post("/api/v1/tasks", adminAToken, map[string]string{
+		"project_id": projectA.ID.String(), "title": "Missing assignment target",
+		"assigned_user_id": teamB.ID.String(),
+	}), http.StatusNotFound)
+	requireStatus(t, post("/api/v1/tasks", adminAToken, map[string]string{
+		"project_id": projectB.ID.String(), "title": "Cross-tenant project",
+	}), http.StatusNotFound)
+	requireStatus(t, post("/api/v1/tasks", adminAToken, map[string]string{
+		"project_id": projectA.ID.String(), "title": "Tenant spoof",
+		"tenant_id": adminB.TenantID.String(),
+	}), http.StatusBadRequest)
+	requireStatus(t, post("/api/v1/tasks", adminAToken, map[string]string{}), http.StatusBadRequest)
+
+	requireStatus(t, get(taskPathA, adminAToken), http.StatusOK)
+	requireStatus(t, put(taskPathA, adminAToken, map[string]string{
+		"title": "Task A Updated", "description": "Updated details", "priority": "HIGH",
+	}), http.StatusOK)
+	requireStatus(t, patch(taskPathA+"/assignee", adminAToken, map[string]string{
+		"assigned_user_id": teamA.ID.String(),
+	}), http.StatusOK)
+	requireStatus(t, patch(taskPathA+"/assignee", adminAToken, map[string]string{
+		"assigned_user_id": teamB.ID.String(),
+	}), http.StatusNotFound)
+
+	teamList := get("/api/v1/tasks", teamAToken)
+	requireStatus(t, teamList, http.StatusOK)
+	var teamTaskList struct {
+		Tasks []struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"tasks"`
+	}
+	if err := json.Unmarshal(teamList.recorder.Body.Bytes(), &teamTaskList); err != nil {
+		t.Fatalf("decode Team A task list: %v", err)
+	}
+	if len(teamTaskList.Tasks) != 1 || teamTaskList.Tasks[0].ID != taskA.ID {
+		t.Fatalf("Team A task list contains tasks outside its assignment scope: %+v", teamTaskList.Tasks)
+	}
+	adminTaskList := get("/api/v1/tasks?q=Task", adminAToken)
+	requireStatus(t, adminTaskList, http.StatusOK)
+	var adminTasks struct {
+		Tasks []struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"tasks"`
+	}
+	if err := json.Unmarshal(adminTaskList.recorder.Body.Bytes(), &adminTasks); err != nil {
+		t.Fatalf("decode Organization A task list: %v", err)
+	}
+	if len(adminTasks.Tasks) != 1 || adminTasks.Tasks[0].ID != taskA.ID {
+		t.Fatalf("Organization A task list leaked other-tenant tasks: %+v", adminTasks.Tasks)
+	}
+	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "IN_PROGRESS"}), http.StatusOK)
+	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "REVIEW"}), http.StatusOK)
+	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "COMPLETED"}), http.StatusConflict)
+	requireStatus(t, put(taskPathA, teamAToken, map[string]string{
+		"title": "Unauthorized edit", "description": "", "priority": "LOW",
+	}), http.StatusForbidden)
+	requireStatus(t, post("/api/v1/auth/logout", teamAToken, nil), http.StatusNoContent)
+	requireStatus(t, get("/api/v1/auth/me", teamAToken), http.StatusUnauthorized)
+
+	for _, test := range []struct {
+		name   string
+		method string
+		path   string
+		body   any
+	}{
+		{name: "read other organization's project", method: http.MethodGet, path: projectPathB},
+		{name: "update other organization's project", method: http.MethodPut, path: projectPathB, body: map[string]string{
+			"name": "Compromised", "description": "", "status": "ACTIVE",
+		}},
+		{name: "archive other organization's project", method: http.MethodDelete, path: projectPathB},
+		{name: "read other organization's task", method: http.MethodGet, path: taskPathB},
+		{name: "update other organization's task", method: http.MethodPut, path: taskPathB, body: map[string]string{
+			"title": "Compromised", "description": "", "priority": "LOW",
+		}},
+		{name: "delete other organization's task", method: http.MethodDelete, path: taskPathB},
+		{name: "update other organization's task status", method: http.MethodPatch, path: taskPathB + "/status", body: map[string]string{
+			"status": "COMPLETED",
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response := callAPI(t, ctx, router, test.method, test.path, adminAToken, test.body)
+			requireStatus(t, response, http.StatusNotFound)
+			if bytes.Contains(response.recorder.Body.Bytes(), []byte("Project B")) ||
+				bytes.Contains(response.recorder.Body.Bytes(), []byte("Task B")) {
+				t.Fatalf("cross-tenant response disclosed resource details: %s", response.recorder.Body.String())
+			}
+		})
+	}
+	tenantFilteredProjects := get("/api/v1/projects?q=Project", adminAToken)
+	requireStatus(t, tenantFilteredProjects, http.StatusOK)
+	var projectList struct {
+		Projects []struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"projects"`
+	}
+	if err := json.Unmarshal(tenantFilteredProjects.recorder.Body.Bytes(), &projectList); err != nil {
+		t.Fatalf("decode tenant project list: %v", err)
+	}
+	if len(projectList.Projects) != 1 || projectList.Projects[0].ID != projectA.ID {
+		t.Fatalf("Organization A project list leaked other-tenant projects: %+v", projectList.Projects)
+	}
+	stillPrivateProject, err := client.Project.Query().
+		Where(project.IDEQ(projectB.ID), project.TenantIDEQ(adminB.TenantID)).
+		Only(ctx)
+	if err != nil || stillPrivateProject.Name != "Project B" {
+		t.Fatalf("cross-tenant requests changed Project B: project=%+v error=%v", stillPrivateProject, err)
+	}
+	stillPrivateTask, err := client.Task.Query().
+		Where(taskModel.IDEQ(taskB.ID), taskModel.TenantIDEQ(adminB.TenantID)).
+		Only(ctx)
+	if err != nil || stillPrivateTask.Title != "Task B" {
+		t.Fatalf("cross-tenant requests changed Task B: task=%+v error=%v", stillPrivateTask, err)
+	}
+	teamBMembership, err := client.Membership.Query().
+		Where(membership.TenantIDEQ(adminB.TenantID), membership.UserIDEQ(teamB.ID)).
+		Only(ctx)
+	if err != nil {
+		t.Fatalf("load Organization B project membership: %v", err)
+	}
+	if _, err := client.Task.Create().
+		SetTenantID(adminA.TenantID).
+		SetProjectID(projectA.ID).
+		SetAssignedMembershipID(teamBMembership.ID).
+		SetTitle("Invalid cross-tenant assignment").
+		Save(ctx); !sqlgraph.IsConstraintError(err) {
+		t.Fatalf("database error for cross-tenant task assignment = %v, want foreign-key constraint failure", err)
+	}
+
+	requireStatus(t, deleteRequest(taskPathA, adminAToken), http.StatusNoContent)
+	requireStatus(t, get(taskPathA, adminAToken), http.StatusNotFound)
+	requireStatus(t, deleteRequest(projectPathA+"/members/"+teamA.ID.String(), adminAToken), http.StatusNoContent)
+	requireStatus(t, deleteRequest(projectPathA, adminAToken), http.StatusNoContent)
+	requireStatus(t, deleteRequest(projectPathB, adminBToken), http.StatusNoContent)
+
+	adminUser, err := client.User.Query().Where(user.EmailEQ(emails["adminA"])).Only(ctx)
+	if err != nil {
+		t.Fatalf("read registration password hash: %v", err)
+	}
+	if adminUser.PasswordHash == integrationPassword || adminUser.PasswordHash == "" {
+		t.Fatal("registration did not persist a password hash")
+	}
+}
+
+type registeredOrganization struct {
+	UserID   uuid.UUID
+	TenantID uuid.UUID
+}
+
+type integrationUser struct {
+	ID uuid.UUID `json:"id"`
+}
+
+type integrationProject struct {
+	ID uuid.UUID `json:"id"`
+}
+
+type integrationTask struct {
+	ID     uuid.UUID `json:"id"`
+	Status string    `json:"status"`
+}
+
+func integrationRouter(t *testing.T, client *ent.Client) *gin.Engine {
+	t.Helper()
+	manager, err := token.NewManager(
+		[]byte("integration-test-secret-key-at-least-32-bytes"),
+		"projectsphere-integration-test",
+		10*time.Minute,
+	)
+	if err != nil {
+		t.Fatalf("create test JWT manager: %v", err)
+	}
+	authentication := authService.New(authRepository.New(client), manager)
+	authorizer := projectAuthorization.New(client)
+	router := gin.New()
+	router.Use(gin.Recovery())
+	authRoutes.RegisterAuth(router, authHandler.New(authentication), authentication)
+	orgRoutes.Register(router, orgHandler.New(orgService.New(orgRepository.New(client))), authentication)
+	projectRoutes.Register(
+		router,
+		projectHandler.New(projectService.New(projectRepository.New(client), authorizer)),
+		authentication,
+		authorizer,
+	)
+	taskRoutes.Register(
+		router,
+		taskHandler.New(taskService.New(taskRepository.New(client), authorizer)),
+		authentication,
+		authorizer,
+	)
+	return router
+}
+
+func callAPI(
+	t *testing.T,
+	ctx context.Context,
+	router *gin.Engine,
+	method, path, bearer string,
+	payload any,
+) *integrationResponse {
+	t.Helper()
+	var body []byte
+	if payload != nil {
+		var err error
+		body, err = json.Marshal(payload)
+		if err != nil {
+			t.Fatalf("marshal %s %s request: %v", method, path, err)
+		}
+	}
+	request, err := http.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("create %s %s request: %v", method, path, err)
+	}
+	if payload != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if bearer != "" {
+		request.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+	return &integrationResponse{recorder: recorder}
+}
+
+func requireStatus(t *testing.T, response *integrationResponse, expected int) {
+	t.Helper()
+	if response.recorder.Code != expected {
+		t.Fatalf("status = %d, want %d; body: %s", response.recorder.Code, expected, response.recorder.Body.String())
+	}
+}
+
+func registerOrganization(
+	t *testing.T,
+	post func(string, string, any) *integrationResponse,
+	name, email string,
+) registeredOrganization {
+	t.Helper()
+	response := post("/api/v1/auth/register", "", map[string]string{
+		"organization_name": name,
+		"admin_name":        "Organization Admin",
+		"email":             email,
+		"password":          integrationPassword,
+	})
+	requireStatus(t, response, http.StatusCreated)
+	var result struct {
+		User struct {
+			ID       uuid.UUID `json:"id"`
+			TenantID uuid.UUID `json:"tenant_id"`
+		} `json:"user"`
+	}
+	if err := json.Unmarshal(response.recorder.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode registration response: %v", err)
+	}
+	if result.User.ID == uuid.Nil || result.User.TenantID == uuid.Nil {
+		t.Fatalf("registration returned incomplete identity: %+v", result.User)
+	}
+	return registeredOrganization{UserID: result.User.ID, TenantID: result.User.TenantID}
+}
+
+func login(
+	t *testing.T,
+	post func(string, string, any) *integrationResponse,
+	email, password string,
+) string {
+	t.Helper()
+	response := post("/api/v1/auth/login", "", map[string]string{"email": email, "password": password})
+	requireStatus(t, response, http.StatusOK)
+	var result struct {
+		AccessToken string `json:"access_token"`
+		User        struct {
+			Role string `json:"role"`
+		} `json:"user"`
+	}
+	if err := json.Unmarshal(response.recorder.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode login response: %v", err)
+	}
+	if result.AccessToken == "" {
+		t.Fatal("login response did not include an access token")
+	}
+	return result.AccessToken
+}
+
+func createOrganizationUser(
+	t *testing.T,
+	post func(string, string, any) *integrationResponse,
+	bearer, email, name string,
+) integrationUser {
+	t.Helper()
+	response := post("/api/v1/organization/users", bearer, map[string]string{
+		"name": name, "email": email, "password": integrationPassword, "role_code": auth.RoleTeamMember,
+	})
+	requireStatus(t, response, http.StatusCreated)
+	var result struct {
+		User integrationUser `json:"user"`
+	}
+	if err := json.Unmarshal(response.recorder.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode organization user response: %v", err)
+	}
+	if result.User.ID == uuid.Nil {
+		t.Fatal("user creation returned an empty user ID")
+	}
+	return result.User
+}
+
+func createProject(
+	t *testing.T,
+	post func(string, string, any) *integrationResponse,
+	bearer, name string,
+) integrationProject {
+	t.Helper()
+	response := post("/api/v1/projects", bearer, map[string]string{
+		"name": name, "description": name + " description",
+	})
+	requireStatus(t, response, http.StatusCreated)
+	var result struct {
+		Project integrationProject `json:"project"`
+	}
+	if err := json.Unmarshal(response.recorder.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode project response: %v", err)
+	}
+	if result.Project.ID == uuid.Nil {
+		t.Fatal("project creation returned an empty project ID")
+	}
+	return result.Project
+}
+
+func createTask(
+	t *testing.T,
+	post func(string, string, any) *integrationResponse,
+	bearer string,
+	projectID, assigneeID uuid.UUID,
+	title string,
+) integrationTask {
+	t.Helper()
+	response := post("/api/v1/tasks", bearer, map[string]string{
+		"project_id": projectID.String(), "title": title, "description": title + " description",
+		"assigned_user_id": assigneeID.String(),
+	})
+	requireStatus(t, response, http.StatusCreated)
+	var result struct {
+		Task integrationTask `json:"task"`
+	}
+	if err := json.Unmarshal(response.recorder.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode task response: %v", err)
+	}
+	if result.Task.ID == uuid.Nil || result.Task.Status != "TODO" {
+		t.Fatalf("task creation returned unexpected task: %+v", result.Task)
+	}
+	return result.Task
+}
+
+func cleanupIntegrationFixtures(
+	t *testing.T,
+	db *sql.DB,
+	tenantIDs []uuid.UUID,
+	emails map[string]string,
+) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	allTenantIDs := append([]uuid.UUID(nil), tenantIDs...)
+	seenTenants := make(map[uuid.UUID]struct{}, len(tenantIDs))
+	for _, tenantID := range tenantIDs {
+		seenTenants[tenantID] = struct{}{}
+	}
+	for _, email := range emails {
+		var tenantID uuid.UUID
+		err := db.QueryRowContext(ctx, `
+			SELECT m.tenant_id
+			FROM memberships m
+			JOIN users u ON u.id = m.user_id
+			WHERE u.email = $1
+		`, email).Scan(&tenantID)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			t.Errorf("find integration tenant for %s cleanup: %v", email, err)
+			continue
+		}
+		if _, exists := seenTenants[tenantID]; !exists {
+			allTenantIDs = append(allTenantIDs, tenantID)
+			seenTenants[tenantID] = struct{}{}
+		}
+	}
+	for _, tenantID := range allTenantIDs {
+		for _, statement := range []string{
+			`DELETE FROM "auth_sessions" WHERE "user_id" IN (
+				SELECT "user_id" FROM "memberships" WHERE "tenant_id" = $1
+			)`,
+			`DELETE FROM "tasks" WHERE "tenant_id" = $1`,
+			`DELETE FROM "project_members" WHERE "tenant_id" = $1`,
+			`DELETE FROM "projects" WHERE "tenant_id" = $1`,
+			`DELETE FROM "role_permissions" WHERE "tenant_id" = $1`,
+			`DELETE FROM "memberships" WHERE "tenant_id" = $1`,
+			`DELETE FROM "roles" WHERE "tenant_id" = $1`,
+			`DELETE FROM "tenants" WHERE "id" = $1`,
+		} {
+			if _, err := db.ExecContext(ctx, statement, tenantID); err != nil {
+				t.Errorf("clean tenant %s integration fixtures: %v", tenantID, err)
+				break
+			}
+		}
+	}
+	for _, email := range emails {
+		if _, err := db.ExecContext(ctx, `
+			DELETE FROM "auth_sessions"
+			WHERE "user_id" IN (SELECT "id" FROM "users" WHERE "email" = $1)
+		`, email); err != nil {
+			t.Errorf("clean sessions for %s: %v", email, err)
+			continue
+		}
+		if _, err := db.ExecContext(ctx, `DELETE FROM "users" WHERE "email" = $1`, email); err != nil {
+			t.Errorf("clean integration user %s: %v", email, err)
+		}
+	}
+}
+
+func upperASCII(value string) string {
+	result := []byte(value)
+	for i, character := range result {
+		if character >= 'a' && character <= 'z' {
+			result[i] = character - ('a' - 'A')
+		}
+	}
+	return string(result)
+}
