@@ -20,6 +20,10 @@ import (
 	"projectsphere/backend/internal/auth/service"
 	"projectsphere/backend/internal/auth/token"
 	"projectsphere/backend/internal/config"
+	dashboardHandler "projectsphere/backend/internal/dashboard/handler"
+	dashboardRepository "projectsphere/backend/internal/dashboard/repository"
+	dashboardRoutes "projectsphere/backend/internal/dashboard/routes"
+	dashboardService "projectsphere/backend/internal/dashboard/service"
 	"projectsphere/backend/internal/database"
 	"projectsphere/backend/internal/health"
 	"projectsphere/backend/internal/openapi"
@@ -85,6 +89,8 @@ func run() (runErr error) {
 	projectAPIHandler := projectHandler.New(projectAPIService)
 	taskAPIService := taskService.New(taskRepository.New(db.Client), projectAuthorizer)
 	taskAPIHandler := taskHandler.New(taskAPIService)
+	dashboardAPIService := dashboardService.New(dashboardRepository.New(db.Client), projectAuthorizer)
+	dashboardAPIHandler := dashboardHandler.New(dashboardAPIService)
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -95,6 +101,7 @@ func run() (runErr error) {
 	organizationRoutes.Register(router, orgHandler, authService)
 	projectRoutes.Register(router, projectAPIHandler, authService, projectAuthorizer)
 	taskRoutes.Register(router, taskAPIHandler, authService, projectAuthorizer)
+	dashboardRoutes.Register(router, dashboardAPIHandler, authService)
 
 	address := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
 	if address == "" {

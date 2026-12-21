@@ -30,6 +30,10 @@ import (
 	authRoutes "projectsphere/backend/internal/auth/routes"
 	authService "projectsphere/backend/internal/auth/service"
 	"projectsphere/backend/internal/auth/token"
+	dashboardHandler "projectsphere/backend/internal/dashboard/handler"
+	dashboardRepository "projectsphere/backend/internal/dashboard/repository"
+	dashboardRoutes "projectsphere/backend/internal/dashboard/routes"
+	dashboardService "projectsphere/backend/internal/dashboard/service"
 	orgHandler "projectsphere/backend/internal/organization/handler"
 	orgRepository "projectsphere/backend/internal/organization/repository"
 	orgRoutes "projectsphere/backend/internal/organization/routes"
@@ -268,6 +272,56 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "IN_PROGRESS"}), http.StatusOK)
 	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "REVIEW"}), http.StatusOK)
 	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "COMPLETED"}), http.StatusConflict)
+	adminDashboard := get("/api/v1/dashboard?tenant_id="+adminB.TenantID.String(), adminAToken)
+	requireStatus(t, adminDashboard, http.StatusOK)
+	var adminDashboardData struct {
+		Role              string `json:"role"`
+		OrganizationAdmin struct {
+			TotalUsers     int `json:"total_users"`
+			TotalProjects  int `json:"total_projects"`
+			TotalTasks     int `json:"total_tasks"`
+			CompletedTasks int `json:"completed_tasks"`
+			PendingTasks   int `json:"pending_tasks"`
+		} `json:"organization_admin"`
+		SuperAdmin any `json:"super_admin"`
+	}
+	if err := json.Unmarshal(adminDashboard.recorder.Body.Bytes(), &adminDashboardData); err != nil {
+		t.Fatalf("decode Organization A dashboard: %v", err)
+	}
+	if adminDashboardData.Role != auth.RoleOrganizationAdmin ||
+		adminDashboardData.OrganizationAdmin.TotalUsers != 3 ||
+		adminDashboardData.OrganizationAdmin.TotalProjects != 1 ||
+		adminDashboardData.OrganizationAdmin.TotalTasks != 1 ||
+		adminDashboardData.OrganizationAdmin.CompletedTasks != 0 ||
+		adminDashboardData.OrganizationAdmin.PendingTasks != 0 ||
+		adminDashboardData.SuperAdmin != nil {
+		t.Fatalf("Organization A dashboard contains incorrect or platform metrics: %+v", adminDashboardData)
+	}
+	if bytes.Contains(adminDashboard.recorder.Body.Bytes(), []byte("Organization B")) ||
+		bytes.Contains(adminDashboard.recorder.Body.Bytes(), []byte("Project B")) ||
+		bytes.Contains(adminDashboard.recorder.Body.Bytes(), []byte("Task B")) {
+		t.Fatalf("Organization A dashboard disclosed Organization B data: %s", adminDashboard.recorder.Body.String())
+	}
+	teamDashboard := get("/api/v1/dashboard", teamAToken)
+	requireStatus(t, teamDashboard, http.StatusOK)
+	var teamDashboardData struct {
+		Role       string `json:"role"`
+		TeamMember struct {
+			AssignedTasks     int   `json:"assigned_tasks"`
+			CompletedTasks    int   `json:"completed_tasks"`
+			UpcomingDeadlines []any `json:"upcoming_deadlines"`
+		} `json:"team_member"`
+		OrganizationAdmin any `json:"organization_admin"`
+	}
+	if err := json.Unmarshal(teamDashboard.recorder.Body.Bytes(), &teamDashboardData); err != nil {
+		t.Fatalf("decode Team Member dashboard: %v", err)
+	}
+	if teamDashboardData.Role != auth.RoleTeamMember ||
+		teamDashboardData.TeamMember.AssignedTasks != 1 ||
+		teamDashboardData.TeamMember.CompletedTasks != 0 ||
+		teamDashboardData.OrganizationAdmin != nil {
+		t.Fatalf("Team Member dashboard contains incorrect or unauthorized metrics: %+v", teamDashboardData)
+	}
 	requireStatus(t, put(taskPathA, teamAToken, map[string]string{
 		"title": "Unauthorized edit", "description": "", "priority": "LOW",
 	}), http.StatusForbidden)
@@ -403,6 +457,11 @@ func integrationRouter(t *testing.T, client *ent.Client) *gin.Engine {
 		taskHandler.New(taskService.New(taskRepository.New(client), authorizer)),
 		authentication,
 		authorizer,
+	)
+	dashboardRoutes.Register(
+		router,
+		dashboardHandler.New(dashboardService.New(dashboardRepository.New(client), authorizer)),
+		authentication,
 	)
 	return router
 }

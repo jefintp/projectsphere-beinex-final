@@ -1,0 +1,221 @@
+:host {
+  display: block;
+}
+
+.dashboard-page {
+  display: grid;
+  gap: var(--space-7);
+}
+
+.page-header,
+.section-heading,
+.progress-copy,
+.progress-track,
+.activity-list li,
+.deadline-list li {
+  align-items: center;
+  display: flex;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+
+.page-header,
+.section-heading {
+  flex-wrap: wrap;
+}
+
+.page-header h1,
+.section-heading h2 {
+  color: var(--color-ink);
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+
+.page-header h1 {
+  font-size: clamp(1.8rem, 4vw, 2.35rem);
+}
+
+.section-heading h2 {
+  font-size: 1.2rem;
+}
+
+.eyebrow {
+  color: var(--color-brand);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.11em;
+  margin: 0 0 var(--space-2);
+}
+
+.page-description {
+  color: var(--color-muted);
+  margin: var(--space-2) 0 0;
+}
+
+.stats-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin-top: var(--space-5);
+}
+
+.detail-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  margin-top: var(--space-6);
+  padding: clamp(var(--space-4), 3vw, var(--space-6));
+}
+
+.activity-list,
+.progress-list,
+.deadline-list {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+}
+
+.activity-list li,
+.progress-list li,
+.deadline-list li {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-4) 0;
+}
+
+.activity-list li:first-child,
+.progress-list li:first-child,
+.deadline-list li:first-child {
+  border-top: 0;
+}
+
+.activity-list li > div,
+.progress-copy,
+.deadline-list li > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.activity-list strong,
+.progress-copy strong,
+.deadline-list strong {
+  color: var(--color-ink);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.activity-list span,
+.progress-copy span,
+.deadline-list span,
+time {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+}
+
+.progress-list li {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.progress-track {
+  gap: var(--space-3);
+}
+
+.progress-track progress {
+  accent-color: var(--color-brand);
+  height: 0.6rem;
+  width: 100%;
+}
+
+.progress-track span {
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  font-weight: 650;
+  min-width: 2.8rem;
+  text-align: right;
+}
+
+.state-message,
+.empty-state {
+  background: var(--color-information-surface);
+  border-radius: var(--radius-md);
+  color: var(--color-information);
+  line-height: 1.5;
+  margin: 0;
+  padding: var(--space-4);
+}
+
+.state-error {
+  align-items: center;
+  background: var(--color-error-surface);
+  color: var(--color-error);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.state-error p {
+  margin: 0;
+}
+
+.empty-state {
+  margin-top: var(--space-4);
+}
+
+.refresh-button,
+.action-link {
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.88rem;
+  font-weight: 650;
+  justify-content: center;
+  min-height: 2.6rem;
+  padding: var(--space-2) var(--space-4);
+  text-decoration: none;
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast),
+    border-color var(--motion-fast);
+}
+
+.refresh-button {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.refresh-button:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.refresh-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.action-link {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.action-link:hover {
+  background: var(--color-brand-hover);
+  border-color: var(--color-brand-hover);
+}
+
+.refresh-button:focus-visible,
+.action-link:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  .activity-list li,
+  .deadline-list li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

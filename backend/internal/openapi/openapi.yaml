@@ -3,7 +3,7 @@ info:
   title: ProjectSphere Backend API
   version: 1.0.0
   description: |
-    REST API for organization registration, authentication, organization user management, projects, and tasks.
+    REST API for organization registration, authentication, organization user management, dashboards, projects, and tasks.
     Tenant context is derived from the authenticated identity. Client-supplied tenant identifiers are not an
     authorization source.
 servers:
@@ -12,6 +12,7 @@ tags:
   - name: Health
   - name: Authentication
   - name: Organization
+  - name: Dashboard
   - name: Projects
   - name: Tasks
 paths:
@@ -127,6 +128,29 @@ paths:
           description: Session revoked.
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/v1/dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Get the authenticated user's role-specific dashboard
+      description: |
+        Dashboard metrics are selected from the current server-authenticated role. Tenant context is derived from the
+        authenticated membership; client-supplied tenant identifiers are ignored. Super Admin responses contain only
+        platform organization totals and never tenant business metrics.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Role-specific dashboard data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/organization:
     get:
       tags: [Organization]
@@ -824,6 +848,144 @@ components:
         database:
           type: string
           enum: [ok, unavailable]
+    DashboardResponse:
+      oneOf:
+        - $ref: '#/components/schemas/SuperAdminDashboard'
+        - $ref: '#/components/schemas/OrganizationAdminDashboard'
+        - $ref: '#/components/schemas/ProjectManagerDashboard'
+        - $ref: '#/components/schemas/TeamMemberDashboard'
+      discriminator:
+        propertyName: role
+    SuperAdminDashboard:
+      type: object
+      required: [role, super_admin]
+      properties:
+        role:
+          type: string
+          enum: [SUPER_ADMIN]
+        super_admin:
+          type: object
+          required: [total_organizations, active_organizations, inactive_organizations]
+          properties:
+            total_organizations:
+              type: integer
+            active_organizations:
+              type: integer
+            inactive_organizations:
+              type: integer
+    OrganizationAdminDashboard:
+      type: object
+      required: [role, organization_admin]
+      properties:
+        role:
+          type: string
+          enum: [ORGANIZATION_ADMIN]
+        organization_admin:
+          type: object
+          required: [total_users, total_projects, total_tasks, completed_tasks, pending_tasks, recent_activity]
+          properties:
+            total_users:
+              type: integer
+            total_projects:
+              type: integer
+            total_tasks:
+              type: integer
+            completed_tasks:
+              type: integer
+            pending_tasks:
+              type: integer
+            recent_activity:
+              type: array
+              items:
+                type: object
+                required: [action, entity_type, actor_name, occurred_at]
+                properties:
+                  action:
+                    type: string
+                  entity_type:
+                    type: string
+                  actor_name:
+                    type: string
+                  occurred_at:
+                    type: string
+                    format: date-time
+    ProjectManagerDashboard:
+      type: object
+      required: [role, project_manager]
+      properties:
+        role:
+          type: string
+          enum: [PROJECT_MANAGER]
+        project_manager:
+          type: object
+          required:
+            [managed_projects, project_progress, tasks_assigned_to_team_members, overdue_tasks, pending_tasks]
+          properties:
+            managed_projects:
+              type: integer
+            project_progress:
+              type: array
+              items:
+                type: object
+                required: [id, name, total_tasks, completed_tasks, percent]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                  total_tasks:
+                    type: integer
+                  completed_tasks:
+                    type: integer
+                  percent:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+            tasks_assigned_to_team_members:
+              type: integer
+            overdue_tasks:
+              type: integer
+            pending_tasks:
+              type: integer
+    TeamMemberDashboard:
+      type: object
+      required: [role, team_member]
+      properties:
+        role:
+          type: string
+          enum: [TEAM_MEMBER]
+        team_member:
+          type: object
+          required:
+            [assigned_tasks, in_progress_tasks, completed_tasks, overdue_tasks, upcoming_deadline_count, upcoming_deadlines]
+          properties:
+            assigned_tasks:
+              type: integer
+            in_progress_tasks:
+              type: integer
+            completed_tasks:
+              type: integer
+            overdue_tasks:
+              type: integer
+            upcoming_deadline_count:
+              type: integer
+            upcoming_deadlines:
+              type: array
+              items:
+                type: object
+                required: [id, title, project, due_date]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  project:
+                    type: string
+                  due_date:
+                    type: string
+                    format: date
     RegisterRequest:
       type: object
       required: [organization_name, admin_name, email, password]

@@ -1,5 +1,172 @@
-<section class="feature-page">
-  <p class="eyebrow">OVERVIEW</p>
-  <h1>Dashboard</h1>
-  <p>This route is ready for the first tenant-aware dashboard feature.</p>
+<section class="dashboard-page" aria-labelledby="dashboard-title">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">PROJECTSPHERE</p>
+      <h1 id="dashboard-title">Dashboard</h1>
+      <p class="page-description">A live view of the work and activity available to your account.</p>
+    </div>
+    <button class="refresh-button" type="button" [disabled]="loading()" (click)="load()">Refresh</button>
+  </header>
+
+  @if (loading()) {
+    <p class="state-message" aria-live="polite">Loading your dashboard...</p>
+  } @else if (errorMessage(); as message) {
+    <div class="state-message state-error" role="alert">
+      <p>{{ message }}</p>
+      <button class="refresh-button" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (dashboard(); as data) {
+    @switch (data.role) {
+      @case ('SUPER_ADMIN') {
+        <section aria-labelledby="platform-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">PLATFORM</p>
+              <h2 id="platform-heading">Organization overview</h2>
+            </div>
+            <a class="action-link" routerLink="/admin">Manage organizations</a>
+          </div>
+          <div class="stats-grid">
+            <app-stat-card label="Total organizations" [value]="data.super_admin.total_organizations" />
+            <app-stat-card label="Active organizations" [value]="data.super_admin.active_organizations" />
+            <app-stat-card label="Inactive organizations" [value]="data.super_admin.inactive_organizations" />
+          </div>
+          @if (data.super_admin.total_organizations === 0) {
+            <p class="empty-state">No organizations have been registered yet.</p>
+          }
+        </section>
+      }
+      @case ('ORGANIZATION_ADMIN') {
+        <section aria-labelledby="organization-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ORGANIZATION</p>
+              <h2 id="organization-heading">Organization overview</h2>
+            </div>
+          </div>
+          <div class="stats-grid">
+            <app-stat-card label="Total users" [value]="data.organization_admin.total_users" />
+            <app-stat-card label="Total projects" [value]="data.organization_admin.total_projects" />
+            <app-stat-card label="Total tasks" [value]="data.organization_admin.total_tasks" />
+            <app-stat-card label="Completed tasks" [value]="data.organization_admin.completed_tasks" />
+            <app-stat-card label="Pending tasks" [value]="data.organization_admin.pending_tasks" />
+          </div>
+          <section class="detail-panel" aria-labelledby="activity-heading">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">AUDIT HISTORY</p>
+                <h2 id="activity-heading">Recent activity</h2>
+              </div>
+            </div>
+            @if (data.organization_admin.recent_activity.length > 0) {
+              <ul class="activity-list">
+                @for (activity of data.organization_admin.recent_activity; track $index) {
+                  <li>
+                    <div>
+                      <strong>{{ activity.action }}</strong>
+                      <span>{{ activity.entity_type }} - {{ activity.actor_name }}</span>
+                    </div>
+                    <time [attr.datetime]="activity.occurred_at">{{ activity.occurred_at | date: 'medium' }}</time>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="empty-state">No recent activity has been recorded yet.</p>
+            }
+          </section>
+        </section>
+      }
+      @case ('PROJECT_MANAGER') {
+        <section aria-labelledby="manager-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">DELIVERY</p>
+              <h2 id="manager-heading">Project manager overview</h2>
+            </div>
+          </div>
+          <div class="stats-grid">
+            <app-stat-card label="Managed projects" [value]="data.project_manager.managed_projects" />
+            <app-stat-card
+              label="Tasks assigned to team"
+              [value]="data.project_manager.tasks_assigned_to_team_members"
+            />
+            <app-stat-card label="Overdue tasks" [value]="data.project_manager.overdue_tasks" />
+            <app-stat-card label="Pending tasks" [value]="data.project_manager.pending_tasks" />
+          </div>
+          <section class="detail-panel" aria-labelledby="progress-heading">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">DELIVERY STATUS</p>
+                <h2 id="progress-heading">Project progress</h2>
+              </div>
+            </div>
+            @if (data.project_manager.project_progress.length > 0) {
+              <ul class="progress-list">
+                @for (project of data.project_manager.project_progress; track project.id) {
+                  <li>
+                    <div class="progress-copy">
+                      <strong>{{ project.name }}</strong>
+                      <span>{{ project.completed_tasks }} of {{ project.total_tasks }} tasks complete</span>
+                    </div>
+                    <div class="progress-track">
+                      <progress [value]="project.percent" max="100" [attr.aria-label]="project.name + ' progress'">
+                        {{ project.percent }}%
+                      </progress>
+                      <span>{{ project.percent }}%</span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="empty-state">No projects are available to report on yet.</p>
+            }
+          </section>
+        </section>
+      }
+      @case ('TEAM_MEMBER') {
+        <section aria-labelledby="member-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">MY WORK</p>
+              <h2 id="member-heading">Team member overview</h2>
+            </div>
+          </div>
+          <div class="stats-grid">
+            <app-stat-card label="My assigned tasks" [value]="data.team_member.assigned_tasks" />
+            <app-stat-card label="Tasks in progress" [value]="data.team_member.in_progress_tasks" />
+            <app-stat-card label="Completed tasks" [value]="data.team_member.completed_tasks" />
+            <app-stat-card label="Overdue tasks" [value]="data.team_member.overdue_tasks" />
+            <app-stat-card label="Upcoming deadlines" [value]="data.team_member.upcoming_deadline_count" />
+          </div>
+          @if (data.team_member.assigned_tasks === 0) {
+            <p class="empty-state">No tasks are assigned to you in your active projects.</p>
+          }
+          <section class="detail-panel" aria-labelledby="deadlines-heading">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">NEXT 7 DAYS</p>
+                <h2 id="deadlines-heading">Upcoming deadlines</h2>
+              </div>
+              <a class="action-link" routerLink="/tasks">View my tasks</a>
+            </div>
+            @if (data.team_member.upcoming_deadlines.length > 0) {
+              <ul class="deadline-list">
+                @for (deadline of data.team_member.upcoming_deadlines; track deadline.id) {
+                  <li>
+                    <div>
+                      <strong>{{ deadline.title }}</strong>
+                      <span>{{ deadline.project }}</span>
+                    </div>
+                    <time [attr.datetime]="deadline.due_date">{{ deadline.due_date | date: 'mediumDate' }}</time>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="empty-state">You have no upcoming deadlines in the next seven days.</p>
+            }
+          </section>
+        </section>
+      }
+    }
+  }
 </section>

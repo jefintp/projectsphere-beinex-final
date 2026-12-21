@@ -210,6 +210,28 @@ resource IDs are returned as not found to avoid disclosing resource existence.
 | `GET` | `/api/v1/auth/me` | Any authenticated role; current profile |
 | `POST` | `/api/v1/auth/logout` | Any authenticated role; revoke current session |
 
+### Dashboard
+
+`GET /api/v1/dashboard` returns a role-specific response using the authenticated identity. Tenant metrics are scoped by the
+server-resolved organization membership; a browser-supplied `tenant_id` does not select or expand dashboard scope.
+Super Admin receives only platform organization totals, while tenant business metrics are limited to that user's
+organization and project/task permissions.
+
+```http
+GET /api/v1/dashboard
+Authorization: Bearer <JWT>
+```
+
+An Organization Admin response includes tenant totals and recent audit activity. A Project Manager response includes
+project progress and team task counts. A Team Member response includes only assigned tasks in active project memberships
+and upcoming deadlines within the next seven days. Pending means `TODO`; overdue means due before the current UTC date and
+not `COMPLETED`. Project progress is returned for the eight most recently updated projects. Upcoming deadline counts
+cover the next seven days, while the response lists at most five deadlines.
+
+Recent activity reads the five newest tenant-scoped audit records. The current mutation APIs do not yet write `AuditLog`
+records, so this list remains empty until audit-event recording is added. Empty audit history and deadline lists are
+returned as empty arrays.
+
 ### Organization
 
 All organization routes require `ORGANIZATION_ADMIN`; organization scope comes from the identity.
