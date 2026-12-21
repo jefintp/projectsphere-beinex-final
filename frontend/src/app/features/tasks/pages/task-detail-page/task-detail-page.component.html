@@ -183,6 +183,82 @@
       </form>
     </section>
 
+    <section class="detail-panel task-attachments-panel" aria-labelledby="attachments-title">
+      <header class="section-header">
+        <div>
+          <p class="eyebrow">FILES</p>
+          <h2 id="attachments-title">Attachments</h2>
+        </div>
+        <span class="task-comment-count">{{ attachments().length }} files</span>
+      </header>
+
+      @if (attachmentSuccess(); as message) {
+        <p class="task-state-message task-state-success" role="status">{{ message }}</p>
+      }
+      @if (attachmentActionError(); as message) {
+        <p class="task-state-message task-state-error" role="alert">{{ message }}</p>
+      }
+      @if (attachmentsError(); as message) {
+        <div class="task-state-message task-state-error" role="alert">
+          <span>{{ message }}</span>
+          <button class="secondary-button" type="button" (click)="loadAttachments()">Retry attachments</button>
+        </div>
+      }
+      @if (attachmentsLoading()) {
+        <p class="task-state-message" aria-live="polite">Loading attachments...</p>
+      } @else if (!attachmentsError() && attachments().length === 0) {
+        <p class="task-subtle-message">No files have been attached to this task.</p>
+      } @else if (!attachmentsError()) {
+        <ul class="task-attachment-list" aria-label="Task attachments">
+          @for (attachment of attachments(); track attachment.id) {
+            <li class="task-attachment-item">
+              <span class="task-attachment-information">
+                <strong>{{ attachment.original_filename }}</strong>
+                <small>
+                  {{ formatAttachmentSize(attachment.size_bytes) }} · Uploaded by {{ attachment.uploaded_by.name }} ·
+                  <time [attr.datetime]="attachment.created_at">{{ attachment.created_at | date: 'medium' }}</time>
+                </small>
+              </span>
+              <button
+                class="secondary-button"
+                type="button"
+                [disabled]="downloadingAttachmentId() !== null"
+                (click)="downloadAttachment(attachment)"
+              >
+                {{ downloadingAttachmentId() === attachment.id ? 'Downloading...' : 'Download' }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      <form class="task-attachment-form" (submit)="uploadSelectedAttachment($event)">
+        <label for="task-attachment-file">Upload a file</label>
+        <input
+          id="task-attachment-file"
+          type="file"
+          [disabled]="attachmentUploading()"
+          aria-describedby="task-attachment-hint"
+          (change)="selectAttachment($event)"
+        />
+        @if (selectedAttachment(); as file) {
+          <p class="task-attachment-selection">{{ file.name }} · {{ formatAttachmentSize(file.size) }}</p>
+        }
+        @if (attachmentUploading()) {
+          <div class="task-attachment-progress" aria-live="polite">
+            <progress max="100" [value]="uploadProgress() ?? 0" aria-label="File upload progress"></progress>
+            <span>{{ uploadProgress() === null ? 'Uploading...' : uploadProgress() + '% uploaded' }}</span>
+          </div>
+        }
+        <p id="task-attachment-hint" class="task-attachment-hint">
+          Allowed file types and the maximum size are enforced by the server.
+        </p>
+        <button class="primary-button" type="submit" [disabled]="attachmentUploading() || !selectedAttachment()">
+          {{ attachmentUploading() ? 'Uploading...' : 'Upload file' }}
+        </button>
+      </form>
+    </section>
+
     <section class="detail-panel controls-panel" aria-labelledby="actions-title">
       <header class="section-header">
         <div>

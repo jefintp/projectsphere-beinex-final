@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -95,6 +96,7 @@ describe('TaskDetailPageComponent', () => {
         },
       ],
     });
+    http.expectOne('http://localhost:8080/api/v1/tasks/task-1/attachments').flush({ attachments: [] });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Website refresh');
@@ -174,6 +176,117 @@ describe('TaskDetailPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Comment added.');
     expect(fixture.nativeElement.textContent).toContain('Follow-up complete.');
+    expect(fixture.nativeElement.textContent).toContain('Team Member');
+  });
+
+  it('uploads task attachments with progress and refreshes the task file list', () => {
+    const fixture = TestBed.createComponent(TaskDetailPageComponent);
+    fixture.detectChanges();
+    http.expectOne('http://localhost:8080/api/v1/tasks/task-1').flush({
+      task: {
+        id: 'task-1',
+        tenant_id: 'tenant-1',
+        project_id: 'project-1',
+        title: 'Review onboarding',
+        description: '',
+        status: 'TODO',
+        priority: 'MEDIUM',
+        assigned_user_id: 'member-1',
+        created_at: '2026-07-01T10:00:00Z',
+        updated_at: '2026-07-01T10:00:00Z',
+      },
+    });
+    http.expectOne('http://localhost:8080/api/v1/projects/project-1').flush({
+      project: {
+        id: 'project-1',
+        tenant_id: 'tenant-1',
+        name: 'Website refresh',
+        description: '',
+        status: 'ACTIVE',
+        created_at: '2026-07-01T10:00:00Z',
+        updated_at: '2026-07-01T10:00:00Z',
+      },
+    });
+    http
+      .expectOne((request) => request.url === 'http://localhost:8080/api/v1/projects/project-1/members')
+      .flush({
+        members: [],
+        page: 1,
+        page_size: 100,
+        total: 0,
+      });
+    http.expectOne('http://localhost:8080/api/v1/tasks/task-1/comments').flush({ comments: [] });
+    http.expectOne('http://localhost:8080/api/v1/tasks/task-1/attachments').flush({ attachments: [] });
+    fixture.detectChanges();
+
+    const file = new File(['report body'], 'report.txt', { type: 'text/plain' });
+    const fileInput = fixture.nativeElement.querySelector('#task-attachment-file') as HTMLInputElement;
+    Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });
+    fileInput.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('report.txt');
+
+    fixture.nativeElement
+      .querySelector('.task-attachment-form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const upload = http.expectOne('http://localhost:8080/api/v1/tasks/task-1/attachments');
+    expect(upload.request.method).toBe('POST');
+    expect(upload.request.body).toBeInstanceOf(FormData);
+    const uploadBody = upload.request.body;
+    if (!(uploadBody instanceof FormData)) {
+      throw new Error('Expected the upload request body to be multipart form data.');
+    }
+    const uploadedFile = uploadBody.get('file');
+    expect(uploadedFile).toBeInstanceOf(File);
+    if (!(uploadedFile instanceof File)) {
+      throw new Error('Expected the multipart form to contain a file.');
+    }
+    expect(uploadedFile.name).toBe(file.name);
+    expect(uploadedFile.size).toBe(file.size);
+    upload.flush(
+      { error: { code: 'unsupported_media_type', message: 'This file type is not allowed.' } },
+      { status: 415, statusText: 'Unsupported Media Type' },
+    );
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('This file type is not allowed.');
+
+    fixture.nativeElement
+      .querySelector('.task-attachment-form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const retryUpload = http.expectOne('http://localhost:8080/api/v1/tasks/task-1/attachments');
+    retryUpload.event({ type: HttpEventType.UploadProgress, loaded: 5, total: 10 });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('50% uploaded');
+
+    retryUpload.flush({
+      attachment: {
+        id: 'attachment-1',
+        task_id: 'task-1',
+        original_filename: 'report.txt',
+        content_type: 'text/plain',
+        size_bytes: 11,
+        uploaded_by: { id: 'member-1', name: 'Team Member', email: 'member@example.com' },
+        created_at: '2026-07-01T10:00:00Z',
+      },
+    });
+    http.expectOne('http://localhost:8080/api/v1/tasks/task-1/attachments').flush({
+      attachments: [
+        {
+          id: 'attachment-1',
+          task_id: 'task-1',
+          original_filename: 'report.txt',
+          content_type: 'text/plain',
+          size_bytes: 11,
+          uploaded_by: { id: 'member-1', name: 'Team Member', email: 'member@example.com' },
+          created_at: '2026-07-01T10:00:00Z',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('File uploaded.');
+    expect(fixture.nativeElement.textContent).toContain('report.txt');
+    expect(fixture.nativeElement.textContent).toContain('11 B');
     expect(fixture.nativeElement.textContent).toContain('Team Member');
   });
 });

@@ -13,6 +13,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	attachmentHandler "projectsphere/backend/internal/attachments/handler"
+	attachmentRepository "projectsphere/backend/internal/attachments/repository"
+	attachmentRoutes "projectsphere/backend/internal/attachments/routes"
+	attachmentService "projectsphere/backend/internal/attachments/service"
+	"projectsphere/backend/internal/attachments/storage"
 	"projectsphere/backend/internal/auth/authorization"
 	"projectsphere/backend/internal/auth/handler"
 	"projectsphere/backend/internal/auth/repository"
@@ -61,6 +66,10 @@ func run() (runErr error) {
 	if err != nil {
 		return fmt.Errorf("load authentication configuration: %w", err)
 	}
+	attachmentConfig, err := config.LoadAttachmentConfig()
+	if err != nil {
+		return fmt.Errorf("load attachment configuration: %w", err)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -87,6 +96,18 @@ func run() (runErr error) {
 	authService := service.New(repository.New(db.Client), tokenManager)
 	authHandler := handler.New(authService)
 	projectAuthorizer := authorization.New(db.Client)
+	attachmentStorage, err := storage.NewLocal(attachmentConfig.StorageDir)
+	if err != nil {
+		return fmt.Errorf("configure local attachment storage: %w", err)
+	}
+	attachmentAPIService := attachmentService.New(
+		attachmentRepository.New(db.Client),
+		projectAuthorizer,
+		attachmentStorage,
+		attachmentConfig.MaxFileSizeBytes,
+		attachmentConfig.AllowedContentTypes,
+	)
+	attachmentAPIHandler := attachmentHandler.New(attachmentAPIService, attachmentConfig.MaxFileSizeBytes)
 	orgService := organizationService.New(organizationRepository.New(db.Client))
 	orgHandler := organizationHandler.New(orgService)
 	projectAPIService := projectService.New(projectRepository.New(db.Client), projectAuthorizer)
@@ -108,6 +129,7 @@ func run() (runErr error) {
 	projectRoutes.Register(router, projectAPIHandler, authService, projectAuthorizer)
 	taskRoutes.Register(router, taskAPIHandler, authService, projectAuthorizer)
 	commentRoutes.Register(router, commentAPIHandler, authService, projectAuthorizer)
+	attachmentRoutes.Register(router, attachmentAPIHandler, authService, projectAuthorizer)
 	dashboardRoutes.Register(router, dashboardAPIHandler, authService)
 
 	address := strings.TrimSpace(os.Getenv("HTTP_ADDR"))

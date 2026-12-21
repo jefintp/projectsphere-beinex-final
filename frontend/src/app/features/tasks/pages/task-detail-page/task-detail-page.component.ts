@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { HttpEventType } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -9,7 +10,9 @@ import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { ProjectsApiService } from '../../../projects/data/projects-api.service';
 import type { Project, ProjectMember } from '../../../projects/models/project.models';
 import { TaskApiService } from '../../data/task-api.service';
+import { TaskAttachmentsApiService } from '../../data/task-attachments-api.service';
 import { TaskCommentsApiService } from '../../data/task-comments-api.service';
+import type { TaskAttachment } from '../../models/task-attachment.models';
 import type { TaskComment } from '../../models/task-comment.models';
 import type { Task, TaskStatus, WritableTaskStatus } from '../../models/task.models';
 
@@ -28,6 +31,7 @@ export class TaskDetailPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly tasksApi = inject(TaskApiService);
+  private readonly taskAttachmentsApi = inject(TaskAttachmentsApiService);
   private readonly taskCommentsApi = inject(TaskCommentsApiService);
   private readonly taskId = this.route.snapshot.paramMap.get('taskId');
 
@@ -35,18 +39,27 @@ export class TaskDetailPageComponent {
   protected readonly project = signal<Project | null>(null);
   protected readonly projectMembers = signal<ProjectMember[]>([]);
   protected readonly comments = signal<TaskComment[]>([]);
+  protected readonly attachments = signal<TaskAttachment[]>([]);
+  protected readonly selectedAttachment = signal<File | null>(null);
   protected readonly loading = signal(false);
   protected readonly commentsLoading = signal(false);
+  protected readonly attachmentsLoading = signal(false);
   protected readonly membersLoading = signal(false);
   protected readonly deleting = signal(false);
   protected readonly statusSubmitting = signal(false);
   protected readonly assignmentSubmitting = signal(false);
   protected readonly commentSubmitting = signal(false);
+  protected readonly attachmentUploading = signal(false);
+  protected readonly uploadProgress = signal<number | null>(null);
+  protected readonly downloadingAttachmentId = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly commentsError = signal<string | null>(null);
+  protected readonly attachmentsError = signal<string | null>(null);
+  protected readonly attachmentActionError = signal<string | null>(null);
   protected readonly mutationError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly commentSuccess = signal<string | null>(null);
+  protected readonly attachmentSuccess = signal<string | null>(null);
   protected readonly canManage = computed(() => {
     const role = this.auth.currentUser()?.role;
     return role === 'ORGANIZATION_ADMIN' || role === 'PROJECT_MANAGER';
@@ -115,6 +128,7 @@ export class TaskDetailPageComponent {
           this.statusForm.controls.status.setValue(currentTask.status);
           this.assignmentForm.controls.assigned_user_id.setValue(currentTask.assigned_user_id ?? '');
           this.loadComments();
+          this.loadAttachments();
         },
         error: (error: unknown) => this.errorMessage.set(getApiErrorMessage(error)),
       });
@@ -136,6 +150,104 @@ export class TaskDetailPageComponent {
         next: ({ comments }) => this.comments.set(comments),
         error: (error: unknown) => this.commentsError.set(getApiErrorMessage(error)),
       });
+  }
+
+  loadAttachments(): void {
+    if (!this.taskId) {
+      return;
+    }
+    this.attachmentsLoading.set(true);
+    this.attachmentsError.set(null);
+    this.taskAttachmentsApi
+      .listAttachments(this.taskId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.attachmentsLoading.set(false)),
+      )
+      .subscribe({
+        next: ({ attachments }) => this.attachments.set(attachments),
+        error: (error: unknown) => this.attachmentsError.set(getApiErrorMessage(error)),
+      });
+  }
+
+  selectAttachment(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    this.selectedAttachment.set(input.files?.[0] ?? null);
+    input.value = '';
+    this.attachmentActionError.set(null);
+    this.attachmentSuccess.set(null);
+  }
+
+  uploadSelectedAttachment(event: Event): void {
+    event.preventDefault();
+    const file = this.selectedAttachment();
+    if (!this.taskId || !file || this.attachmentUploading()) {
+      return;
+    }
+    this.attachmentUploading.set(true);
+    this.uploadProgress.set(null);
+    this.attachmentActionError.set(null);
+    this.attachmentSuccess.set(null);
+    this.taskAttachmentsApi
+      .uploadAttachment(this.taskId, file)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.attachmentUploading.set(false);
+          this.uploadProgress.set(null);
+        }),
+      )
+      .subscribe({
+        next: (event) => {
+          if (event.type === HttpEventType.UploadProgress && event.total) {
+            this.uploadProgress.set(Math.round((event.loaded / event.total) * 100));
+          } else if (event.type === HttpEventType.Response && event.body?.attachment) {
+            this.selectedAttachment.set(null);
+            this.attachmentSuccess.set('File uploaded.');
+            this.loadAttachments();
+          }
+        },
+        error: (error: unknown) => this.attachmentActionError.set(getApiErrorMessage(error)),
+      });
+  }
+
+  downloadAttachment(attachment: TaskAttachment): void {
+    if (!this.taskId || this.downloadingAttachmentId()) {
+      return;
+    }
+    this.downloadingAttachmentId.set(attachment.id);
+    this.attachmentActionError.set(null);
+    this.taskAttachmentsApi
+      .downloadAttachment(this.taskId, attachment.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.downloadingAttachmentId.set(null)),
+      )
+      .subscribe({
+        next: (content) => {
+          const objectUrl = URL.createObjectURL(content);
+          const link = document.createElement('a');
+          link.href = objectUrl;
+          link.download = attachment.original_filename;
+          link.rel = 'noopener';
+          link.hidden = true;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+        },
+        error: (error: unknown) => this.attachmentActionError.set(getApiErrorMessage(error)),
+      });
+  }
+
+  formatAttachmentSize(sizeBytes: number): string {
+    if (sizeBytes < 1024) {
+      return `${sizeBytes} B`;
+    }
+    if (sizeBytes < 1024 * 1024) {
+      return `${(sizeBytes / 1024).toFixed(1)} KB`;
+    }
+    return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   submitComment(): void {

@@ -22,6 +22,8 @@ func (e *Error) Unwrap() error {
 
 var (
 	ErrInvalidRequest        = &Error{Status: 400, Code: "invalid_request", Message: "The request is invalid."}
+	ErrPayloadTooLarge       = &Error{Status: 413, Code: "payload_too_large", Message: "The uploaded file exceeds the allowed size."}
+	ErrUnsupportedMediaType  = &Error{Status: 415, Code: "unsupported_media_type", Message: "This file type is not allowed."}
 	ErrInvalidLogin          = &Error{Status: 401, Code: "invalid_credentials", Message: "Email or password is incorrect."}
 	ErrUnauthorized          = &Error{Status: 401, Code: "unauthorized", Message: "Authentication is required."}
 	ErrInvalidToken          = &Error{Status: 401, Code: "invalid_token", Message: "The access token is invalid or expired."}

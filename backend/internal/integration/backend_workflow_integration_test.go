@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -23,6 +24,11 @@ import (
 	"projectsphere/backend/ent/project"
 	taskModel "projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/user"
+	attachmentHandler "projectsphere/backend/internal/attachments/handler"
+	attachmentRepository "projectsphere/backend/internal/attachments/repository"
+	attachmentRoutes "projectsphere/backend/internal/attachments/routes"
+	attachmentService "projectsphere/backend/internal/attachments/service"
+	"projectsphere/backend/internal/attachments/storage"
 	"projectsphere/backend/internal/auth"
 	projectAuthorization "projectsphere/backend/internal/auth/authorization"
 	authHandler "projectsphere/backend/internal/auth/handler"
@@ -388,6 +394,84 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	if len(listedComments.Comments) != 1 || listedComments.Comments[0].ID != commentEnvelope.Comment.ID {
 		t.Fatalf("task comment list did not return the saved comment: %+v", listedComments.Comments)
 	}
+
+	attachmentPathA := "/api/v1/tasks/" + commentTask.ID.String() + "/attachments"
+	attachmentContent := []byte("Task attachment content.\n")
+	uploadA := callMultipartAPI(t, ctx, router, attachmentPathA, teamAToken, "../../private-notes.txt", attachmentContent)
+	requireStatus(t, uploadA, http.StatusCreated)
+	if bytes.Contains(uploadA.recorder.Body.Bytes(), []byte("storage_path")) {
+		t.Fatalf("attachment upload exposed physical storage metadata: %s", uploadA.recorder.Body.String())
+	}
+	var attachmentEnvelope struct {
+		Attachment struct {
+			ID               uuid.UUID `json:"id"`
+			TaskID           uuid.UUID `json:"task_id"`
+			OriginalFilename string    `json:"original_filename"`
+			ContentType      string    `json:"content_type"`
+			SizeBytes        int64     `json:"size_bytes"`
+			UploadedBy       struct {
+				ID uuid.UUID `json:"id"`
+			} `json:"uploaded_by"`
+		} `json:"attachment"`
+	}
+	if err := json.Unmarshal(uploadA.recorder.Body.Bytes(), &attachmentEnvelope); err != nil {
+		t.Fatalf("decode uploaded attachment: %v", err)
+	}
+	attachmentA := attachmentEnvelope.Attachment
+	if attachmentA.ID == uuid.Nil || attachmentA.TaskID != commentTask.ID ||
+		attachmentA.OriginalFilename != "private-notes.txt" ||
+		attachmentA.ContentType != "text/plain" ||
+		attachmentA.SizeBytes != int64(len(attachmentContent)) ||
+		attachmentA.UploadedBy.ID != teamA.ID {
+		t.Fatalf("uploaded attachment did not use validated metadata and authenticated uploader: %+v", attachmentA)
+	}
+	attachmentList := get(attachmentPathA, teamAToken)
+	requireStatus(t, attachmentList, http.StatusOK)
+	if !bytes.Contains(attachmentList.recorder.Body.Bytes(), []byte(attachmentA.ID.String())) {
+		t.Fatalf("attachment list omitted uploaded attachment: %s", attachmentList.recorder.Body.String())
+	}
+	downloadA := get(attachmentPathA+"/"+attachmentA.ID.String(), teamAToken)
+	requireStatus(t, downloadA, http.StatusOK)
+	if !bytes.Equal(downloadA.recorder.Body.Bytes(), attachmentContent) ||
+		downloadA.recorder.Header().Get("Content-Type") != "text/plain" ||
+		downloadA.recorder.Header().Get("X-Content-Type-Options") != "nosniff" ||
+		!bytes.Contains([]byte(downloadA.recorder.Header().Get("Content-Disposition")), []byte("private-notes.txt")) {
+		t.Fatalf("download did not stream the authorized attachment safely: headers=%v body=%q",
+			downloadA.recorder.Header(), downloadA.recorder.Body.Bytes())
+	}
+	disallowedUpload := callMultipartAPI(
+		t,
+		ctx,
+		router,
+		attachmentPathA,
+		teamAToken,
+		"page.html",
+		[]byte("<!doctype html><script>not executable</script>"),
+	)
+	requireStatus(t, disallowedUpload, http.StatusUnsupportedMediaType)
+
+	attachmentPathB := "/api/v1/tasks/" + taskB.ID.String() + "/attachments"
+	uploadB := callMultipartAPI(
+		t,
+		ctx,
+		router,
+		attachmentPathB,
+		adminBToken,
+		"organization-b.txt",
+		[]byte("Organization B private file."),
+	)
+	requireStatus(t, uploadB, http.StatusCreated)
+	var attachmentBEnvelope struct {
+		Attachment struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"attachment"`
+	}
+	if err := json.Unmarshal(uploadB.recorder.Body.Bytes(), &attachmentBEnvelope); err != nil {
+		t.Fatalf("decode Organization B attachment: %v", err)
+	}
+	requireStatus(t, get(attachmentPathB, adminAToken), http.StatusNotFound)
+	requireStatus(t, get(attachmentPathA+"/"+attachmentBEnvelope.Attachment.ID.String(), adminAToken), http.StatusNotFound)
+
 	taskBCommentsPath := taskPathB + "/comments"
 	requireStatus(t, get(taskBCommentsPath, adminAToken), http.StatusNotFound)
 	requireStatus(t, post(taskBCommentsPath, adminAToken, map[string]string{
@@ -537,6 +621,28 @@ func integrationRouter(t *testing.T, client *ent.Client) *gin.Engine {
 		authentication,
 		authorizer,
 	)
+	fileStorage, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatalf("create integration attachment storage: %v", err)
+	}
+	attachmentAPIService := attachmentService.New(
+		attachmentRepository.New(client),
+		authorizer,
+		fileStorage,
+		1024,
+		map[string]struct{}{
+			"application/pdf": {},
+			"image/jpeg":      {},
+			"image/png":       {},
+			"text/plain":      {},
+		},
+	)
+	attachmentRoutes.Register(
+		router,
+		attachmentHandler.New(attachmentAPIService, 1024),
+		authentication,
+		authorizer,
+	)
 	dashboardRoutes.Register(
 		router,
 		dashboardHandler.New(dashboardService.New(dashboardRepository.New(client), authorizer)),
@@ -568,6 +674,41 @@ func callAPI(
 	if payload != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
+	if bearer != "" {
+		request.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+	return &integrationResponse{recorder: recorder}
+}
+
+func callMultipartAPI(
+	t *testing.T,
+	ctx context.Context,
+	router *gin.Engine,
+	path string,
+	bearer string,
+	filename string,
+	content []byte,
+) *integrationResponse {
+	t.Helper()
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	file, err := writer.CreateFormFile("file", filename)
+	if err != nil {
+		t.Fatalf("create multipart attachment field: %v", err)
+	}
+	if _, err := file.Write(content); err != nil {
+		t.Fatalf("write multipart attachment: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("finish multipart attachment: %v", err)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, path, &body)
+	if err != nil {
+		t.Fatalf("create multipart request: %v", err)
+	}
+	request.Header.Set("Content-Type", writer.FormDataContentType())
 	if bearer != "" {
 		request.Header.Set("Authorization", "Bearer "+bearer)
 	}
@@ -743,6 +884,7 @@ func cleanupIntegrationFixtures(
 				SELECT "user_id" FROM "memberships" WHERE "tenant_id" = $1
 			)`,
 			`DELETE FROM "comments" WHERE "tenant_id" = $1`,
+			`DELETE FROM "attachments" WHERE "tenant_id" = $1`,
 			`DELETE FROM "tasks" WHERE "tenant_id" = $1`,
 			`DELETE FROM "project_members" WHERE "tenant_id" = $1`,
 			`DELETE FROM "projects" WHERE "tenant_id" = $1`,

@@ -31,6 +31,7 @@ backend/
     ...                  Generated Ent client, queries, and migration schema
   internal/
     auth/                Registration, login, JWT sessions, middleware, RBAC
+  attachments/         Tenant-scoped task attachment API and local storage
     config/              Environment-based database and JWT configuration
     database/            PostgreSQL connection, Ent client, migrations, verification
     health/              Database-aware health endpoint
@@ -64,6 +65,9 @@ root `.env` to be loaded. Start with the repository's root `.env.example`; do no
 | `JWT_ISSUER` | No | `projectsphere` | JWT issuer claim |
 | `JWT_TTL` | No | `15m` | Token lifetime; positive and no longer than 24 hours |
 | `HTTP_ADDR` | No | `:8080` | HTTP listen address |
+| `ATTACHMENT_STORAGE_DIR` | No | `var/attachments` | Private local storage directory, relative to the process working directory |
+| `ATTACHMENT_MAX_BYTES` | No | `10485760` | Maximum uploaded file size in bytes; positive integer |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | No | `application/pdf,image/jpeg,image/png,text/plain` | Comma-separated exact media types, detected from file content |
 
 Use distinct, random secrets outside local development. Do not send secrets, password hashes, or JWTs to logs or source
 control.
@@ -108,8 +112,11 @@ expected tables, indexes, foreign keys, and named integrity constraints. Current
 - `002_auth_sessions.sql`
 - `003_project_creator.sql`
 - `004_task_creator_and_statuses.sql`
+- `005_comment_content_validation.sql`
 
 The API does not automatically migrate the database. It fails startup if schema verification fails.
+Task attachment metadata and tenant/task/uploader foreign-key constraints are already part of the Ent schema and
+`001_tenant_integrity.sql`; enabling the attachment API requires no additional migration.
 
 ## Start the application
 
@@ -304,6 +311,9 @@ memberships and may update status only through permitted transitions.
 | `DELETE` | `/api/v1/tasks/{taskID}` | Delete task if it has no dependent comments/attachments |
 | `PATCH` | `/api/v1/tasks/{taskID}/assignee` | Assign active project member |
 | `PATCH` | `/api/v1/tasks/{taskID}/status` | Update status |
+| `GET` | `/api/v1/tasks/{taskID}/attachments` | List task attachments |
+| `POST` | `/api/v1/tasks/{taskID}/attachments` | Upload one multipart file |
+| `GET` | `/api/v1/tasks/{taskID}/attachments/{attachmentID}` | Download an authorized attachment |
 
 Task list supports `q`, `project_id`, `status`, `priority`, `assigned_user_id`, `sort_by`, `sort_order`, `page`, and
 `page_size`. Writable statuses are `TODO`, `IN_PROGRESS`, `REVIEW`, and `COMPLETED`; existing `BLOCKED` is a
@@ -335,6 +345,24 @@ Content-Type: application/json
 }
 ```
 
+### Task attachments
+
+All attachment operations require authenticated access to the parent task. The backend derives the tenant and uploader
+from the authenticated identity. Uploads are size-limited, content-sniffed against the configured exact media-type
+allowlist, and stored under opaque server-generated keys. Original filenames are display metadata only; physical paths
+are never returned. Downloads use `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and private
+no-store caching.
+
+```powershell
+curl.exe -X POST "http://localhost:8080/api/v1/tasks/<task-id>/attachments" `
+  -H "Authorization: Bearer <JWT>" `
+  -F "file=@C:\path\to\report.pdf"
+```
+
+The upload response contains attachment metadata (`id`, `task_id`, `original_filename`, `content_type`, `size_bytes`,
+`uploaded_by`, and `created_at`), but not the local storage key. `413` indicates the configured size limit was exceeded;
+`415` indicates the detected media type is not allowed. The local storage folder is ignored by Git.
+
 ## HTTP status and error format
 
 Successful create operations return `201`; reads and updates return `200`; archive, remove, and delete operations return
@@ -345,6 +373,8 @@ Successful create operations return `201`; reads and updates return `200`; archi
 - `403`: role/action is not allowed
 - `404`: resource is missing or inaccessible in the authenticated tenant
 - `409`: duplicate or state conflict
+- `413`: uploaded file exceeds the configured size limit
+- `415`: detected upload media type is not allowed
 - `500`: unexpected error; internal database details are not returned
 - `503`: health check cannot reach PostgreSQL
 

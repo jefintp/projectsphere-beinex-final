@@ -3,7 +3,8 @@ info:
   title: ProjectSphere Backend API
   version: 1.0.0
   description: |
-    REST API for organization registration, authentication, organization user management, dashboards, projects, and tasks.
+    REST API for organization registration, authentication, organization user management, dashboards, projects, tasks,
+    and secure task attachments.
     Tenant context is derived from the authenticated identity. Client-supplied tenant identifiers are not an
     authorization source.
 servers:
@@ -792,6 +793,103 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/v1/tasks/{taskID}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/TaskID'
+    get:
+      tags: [Tasks]
+      summary: List attachments for a task
+      description: Requires access to the task. Physical storage keys are never returned.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Attachments ordered from oldest to newest.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAttachmentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Tasks]
+      summary: Upload an attachment to a task
+      description: |
+        Requires access to the task. The uploader and tenant are derived from the authenticated identity. The server
+        generates an opaque storage key, detects the file type from its content, and enforces the configured size and
+        media-type allowlist.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              additionalProperties: false
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Attachment uploaded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAttachmentEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/tasks/{taskID}/attachments/{attachmentID}:
+    parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - name: attachmentID
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Tasks]
+      summary: Download a task attachment
+      description: Requires access to the task and attachment. The response is streamed as an attachment with nosniff.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Authorized attachment content.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/tasks/{taskID}/status:
     patch:
       tags: [Tasks]
@@ -901,6 +999,18 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
     NotFound:
       description: Resource is missing or inaccessible in the authenticated tenant.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    PayloadTooLarge:
+      description: Uploaded file exceeds the configured size limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    UnsupportedMediaType:
+      description: Detected file type is not in the configured allowlist.
       content:
         application/json:
           schema:
@@ -1594,3 +1704,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskComment'
+    TaskAttachmentUploader:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+    TaskAttachment:
+      type: object
+      required: [id, task_id, original_filename, content_type, size_bytes, uploaded_by, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+        original_filename:
+          type: string
+        content_type:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+        uploaded_by:
+          $ref: '#/components/schemas/TaskAttachmentUploader'
+        created_at:
+          type: string
+          format: date-time
+    TaskAttachmentEnvelope:
+      type: object
+      required: [attachment]
+      properties:
+        attachment:
+          $ref: '#/components/schemas/TaskAttachment'
+    TaskAttachmentListResponse:
+      type: object
+      required: [attachments]
+      properties:
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskAttachment'
