@@ -1,8 +1,14 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of, tap } from 'rxjs';
+import { Observable, finalize, of, tap } from 'rxjs';
 import { API_BASE_URL } from '../api/api-base-url';
-import type { AuthResponse, AuthenticatedUser, LoginRequest } from './auth.models';
+import type {
+  AuthResponse,
+  AuthenticatedProfileResponse,
+  AuthenticatedUser,
+  LoginRequest,
+  RegistrationRequest,
+} from './auth.models';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -21,13 +27,25 @@ export class AuthService {
       .pipe(tap((response) => this.setSession(response)));
   }
 
+  register(request: RegistrationRequest): Observable<AuthenticatedProfileResponse> {
+    return this.http.post<AuthenticatedProfileResponse>(`${this.apiBaseUrl}/api/v1/auth/register`, request);
+  }
+
   logout(): Observable<void> {
     if (!this.tokenState()) {
       this.clearSession();
       return of(void 0);
     }
 
-    return this.http.post<void>(`${this.apiBaseUrl}/api/v1/auth/logout`, null).pipe(tap(() => this.clearSession()));
+    return this.http
+      .post<void>(`${this.apiBaseUrl}/api/v1/auth/logout`, null)
+      .pipe(finalize(() => this.clearSession()));
+  }
+
+  updateAuthenticatedUser(user: AuthenticatedUser): void {
+    if (this.tokenState()) {
+      this.userState.set(user);
+    }
   }
 
   clearSession(): void {

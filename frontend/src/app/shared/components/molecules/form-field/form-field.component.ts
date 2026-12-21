@@ -14,7 +14,8 @@ export class FormFieldComponent {
   readonly autocomplete = input('');
   readonly control = input.required<FormControl<string>>();
   readonly errorMessage = input('Check this field and try again.');
-  readonly id = input.required<string>();
+  readonly externalError = input<string | null>(null);
+  readonly inputId = input.required<string>();
   readonly label = input.required<string>();
   readonly placeholder = input('');
   readonly required = input(false);

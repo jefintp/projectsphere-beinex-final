@@ -1,4 +1,4 @@
-<section class="login-card" aria-labelledby="login-title">
+<section class="auth-card login-card" aria-labelledby="login-title">
   <a class="brand" routerLink="/login" aria-label="ProjectSphere sign in">
     <span class="brand-mark" aria-hidden="true">P</span>
     <span>ProjectSphere</span>
@@ -12,7 +12,7 @@
 
   <form [formGroup]="loginForm" (ngSubmit)="submit()" novalidate>
     <app-form-field
-      id="email"
+      inputId="email"
       type="email"
       label="Email address"
       [control]="loginForm.controls.email"
@@ -22,7 +22,7 @@
       [required]="true"
     />
     <app-form-field
-      id="password"
+      inputId="password"
       type="password"
       label="Password"
       [control]="loginForm.controls.password"
@@ -41,4 +41,7 @@
   </form>
 
   <p class="security-note">Your role and organization access are determined by the server.</p>
+  <p class="auth-footer">
+    New to ProjectSphere? <a class="auth-link" routerLink="/register">Register your organization</a>
+  </p>
 </section>

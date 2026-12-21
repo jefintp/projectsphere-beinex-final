@@ -26,6 +26,36 @@ button:active:not(:disabled) {
   transform: translateY(1px);
 }
 
+.brand {
+  align-items: center;
+  color: var(--color-ink);
+  display: inline-flex;
+  font-size: 1.05rem;
+  font-weight: 750;
+  gap: var(--space-3);
+  text-decoration: none;
+}
+
+.brand-mark {
+  align-items: center;
+  background: var(--color-brand);
+  border-radius: var(--radius-md);
+  color: var(--color-on-brand);
+  display: inline-flex;
+  height: 2rem;
+  justify-content: center;
+  width: 2rem;
+}
+
+.auth-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-panel);
+  padding: clamp(var(--space-6), 5vw, 2.5rem);
+  width: 100%;
+}
+
 .feature-page {
   background: var(--color-surface);
   border: 1px solid var(--color-border);

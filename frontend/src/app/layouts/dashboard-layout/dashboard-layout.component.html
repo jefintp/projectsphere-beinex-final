@@ -38,8 +38,8 @@
     </nav>
 
     <main class="main-content">
-      @if (logoutError()) {
-        <p class="notice notice-error" role="alert">{{ logoutError() }}</p>
+      @if (profileError()) {
+        <p class="notice notice-error" role="alert">{{ profileError() }}</p>
       }
       <router-outlet />
     </main>

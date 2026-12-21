@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ButtonComponent } from '../../../../shared/components/atoms/button/button.component';
@@ -17,6 +17,7 @@ import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 })
 export class LoginPageComponent {
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
@@ -27,6 +28,14 @@ export class LoginPageComponent {
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.maxLength(72)]],
   });
+
+  constructor() {
+    if (this.route.snapshot.queryParamMap.get('session') === 'expired') {
+      this.errorMessage.set('Your session expired. Sign in again.');
+    } else if (this.route.snapshot.queryParamMap.get('logout') === 'failed') {
+      this.errorMessage.set('You are signed out locally, but the server could not confirm logout.');
+    }
+  }
 
   submit(): void {
     if (this.loginForm.invalid) {

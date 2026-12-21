@@ -18,29 +18,9 @@
   padding: 0 var(--space-8);
 }
 
-.brand,
 .account {
   align-items: center;
   display: flex;
-}
-
-.brand {
-  color: var(--color-ink);
-  font-size: 1.05rem;
-  font-weight: 750;
-  gap: var(--space-3);
-  text-decoration: none;
-}
-
-.brand-mark {
-  align-items: center;
-  background: var(--color-brand);
-  border-radius: var(--radius-md);
-  color: var(--color-on-brand);
-  display: inline-flex;
-  height: 2rem;
-  justify-content: center;
-  width: 2rem;
 }
 
 .account {

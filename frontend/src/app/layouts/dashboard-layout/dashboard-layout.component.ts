@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { AuthProfileService } from '../../core/auth/auth-profile.service';
 import type { UserRole } from '../../core/auth/auth.models';
 import { ButtonComponent } from '../../shared/components/atoms/button/button.component';
+import { getApiErrorMessage } from '../../shared/utils/api-error-message';
 
 interface NavigationItem {
   label: string;
@@ -35,7 +38,7 @@ const navigation: readonly NavigationItem[] = [
 export class DashboardLayoutComponent {
   protected readonly auth = inject(AuthService);
   protected readonly navigationOpen = signal(false);
-  protected readonly logoutError = signal<string | null>(null);
+  protected readonly profileError = signal<string | null>(null);
   protected readonly navigationItems = computed(() => {
     const role = this.auth.currentUser()?.role;
     return role ? navigation.filter((item) => item.roles.includes(role)) : [];
@@ -44,6 +47,20 @@ export class DashboardLayoutComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly profileService = inject(AuthProfileService);
+
+  constructor() {
+    this.profileService
+      .getCurrentProfile()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        error: (error: unknown) => {
+          if (!(error instanceof HttpErrorResponse && error.status === 401)) {
+            this.profileError.set(getApiErrorMessage(error));
+          }
+        },
+      });
+  }
 
   toggleNavigation(): void {
     this.navigationOpen.update((open) => !open);
@@ -54,13 +71,12 @@ export class DashboardLayoutComponent {
   }
 
   logout(): void {
-    this.logoutError.set(null);
     this.auth
       .logout()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => void this.router.navigateByUrl('/login'),
-        error: () => this.logoutError.set('Could not end your session. Please try again.'),
+        error: () => void this.router.navigateByUrl('/login?logout=failed', { replaceUrl: true }),
       });
   }
 }

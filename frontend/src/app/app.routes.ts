@@ -19,6 +19,21 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'register',
+    canActivate: [publicOnlyGuard],
+    loadComponent: () =>
+      import('./layouts/auth-layout/auth-layout.component').then((component) => component.AuthLayoutComponent),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/auth/pages/registration-page/registration-page.component').then(
+            (component) => component.RegistrationPageComponent,
+          ),
+      },
+    ],
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () =>

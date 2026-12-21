@@ -14,9 +14,20 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface RegistrationRequest {
+  organization_name: string;
+  admin_name: string;
+  email: string;
+  password: string;
+}
+
 export interface AuthResponse {
   access_token: string;
-  token_type: 'Bearer';
+  token_type: string;
   expires_in: number;
+  user: AuthenticatedUser;
+}
+
+export interface AuthenticatedProfileResponse {
   user: AuthenticatedUser;
 }

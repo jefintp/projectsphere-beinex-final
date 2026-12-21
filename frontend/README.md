@@ -19,7 +19,7 @@ The backend must allow the frontend origin through its CORS configuration.
 src/app/
   core/
     api/                 API base URL token
-    auth/                Typed auth models and session/API service
+    auth/                Typed auth models, session/API service, and profile service
     guards/              Authentication and role navigation guards
     interceptors/        Functional bearer-token interceptor
   shared/
@@ -32,7 +32,7 @@ src/app/
     dashboard-layout/    Responsive authenticated shell and role-filtered navigation
   features/
     admin/               Platform administration route scaffold
-    auth/                Login route and reactive form
+    auth/                Login and organization-registration routes/forms
     dashboard/           Dashboard route scaffold
     organization/        Organization route scaffold
     projects/            Projects route scaffold
@@ -51,9 +51,15 @@ the deployed frontend origin to reverse-proxy `/api/` requests to the backend.
 
 ## Authentication foundation
 
-The login form calls the implemented `POST /api/v1/auth/login` endpoint. Role and organization identity are taken
-from the backend response; there are no client-side role or tenant selectors. The functional interceptor attaches
-the bearer token only to backend `/api/` requests and clears the local session when a protected API request returns 401.
+The login form calls `POST /api/v1/auth/login`. The registration form calls `POST /api/v1/auth/register` with the
+backend DTO fields only; password confirmation is client-side validation and is not sent. Registration does not
+automatically sign in because the backend returns a profile, not an access token.
+
+The profile service calls `GET /api/v1/auth/me`, and logout calls `POST /api/v1/auth/logout`. Role and organization
+identity come from the backend response; there are no client-side role or tenant selectors. The functional
+interceptor attaches the bearer token only to protected backend `/api/` requests and clears the local session and
+redirects to sign-in when a protected request returns 401. A 403 does not clear the session and is presented as an
+authorization error.
 
 The access token is kept in memory only rather than browser storage. This avoids persisting the bearer token, but a
 page refresh ends the local session and requires the user to sign in again. The backend remains responsible for

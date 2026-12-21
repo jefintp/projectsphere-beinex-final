@@ -1,32 +1,5 @@
 .login-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-panel);
   max-width: 27rem;
-  padding: clamp(var(--space-6), 5vw, 2.5rem);
-  width: 100%;
-}
-
-.brand {
-  align-items: center;
-  color: var(--color-ink);
-  display: inline-flex;
-  font-size: 1.05rem;
-  font-weight: 750;
-  gap: var(--space-3);
-  text-decoration: none;
-}
-
-.brand-mark {
-  align-items: center;
-  background: var(--color-brand);
-  border-radius: var(--radius-md);
-  color: var(--color-on-brand);
-  display: inline-flex;
-  height: 2rem;
-  justify-content: center;
-  width: 2rem;
 }
 
 .login-heading {
@@ -75,4 +48,17 @@ form {
   font-size: 0.78rem;
   margin: var(--space-6) 0 0;
   padding-top: var(--space-4);
+}
+
+.auth-footer {
+  color: var(--color-muted);
+  font-size: 0.86rem;
+  margin: var(--space-4) 0 0;
+  text-align: center;
+}
+
+.auth-link {
+  color: var(--color-brand-strong);
+  font-weight: 650;
+  text-underline-offset: 0.2em;
 }
