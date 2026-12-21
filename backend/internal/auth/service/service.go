@@ -162,7 +162,7 @@ func Profile(principal dto.Principal) dto.Profile {
 func activeIdentity(account *repository.Account) (string, *uuid.UUID, string, error) {
 	if account.User.PlatformRole != nil {
 		if *account.User.PlatformRole == user.PlatformRoleSUPER_ADMIN {
-			return "SUPER_ADMIN", nil, "", nil
+			return auth.RoleSuperAdmin, nil, "", nil
 		}
 		return "", nil, "", auth.ErrInvalidLogin
 	}
@@ -172,7 +172,8 @@ func activeIdentity(account *repository.Account) (string, *uuid.UUID, string, er
 		if item.Status == membership.StatusACTIVE &&
 			item.Edges.Tenant != nil &&
 			item.Edges.Tenant.Status == tenant.StatusACTIVE &&
-			item.Edges.Role != nil {
+			item.Edges.Role != nil &&
+			auth.IsTenantRole(item.Edges.Role.Code) {
 			active = append(active, item)
 		}
 	}

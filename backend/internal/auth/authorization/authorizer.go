@@ -1,0 +1,145 @@
+package authorization
+
+import (
+	"context"
+	"fmt"
+
+	"projectsphere/backend/ent"
+	"projectsphere/backend/ent/membership"
+	"projectsphere/backend/ent/project"
+	"projectsphere/backend/ent/projectmember"
+	"projectsphere/backend/ent/task"
+	"projectsphere/backend/ent/tenant"
+	"projectsphere/backend/internal/auth"
+	"projectsphere/backend/internal/auth/dto"
+
+	"github.com/google/uuid"
+)
+
+type Authorizer struct {
+	client *ent.Client
+}
+
+func New(client *ent.Client) *Authorizer {
+	return &Authorizer{client: client}
+}
+
+func (a *Authorizer) CanAccessProject(ctx context.Context, principal dto.Principal, projectID uuid.UUID) error {
+	query, err := a.ProjectsFor(ctx, principal)
+	if err != nil {
+		return err
+	}
+	exists, err := query.Where(project.IDEQ(projectID)).Exist(ctx)
+	if err != nil {
+		return fmt.Errorf("authorize project access: %w", err)
+	}
+	if !exists {
+		return auth.ErrNotFound
+	}
+	return nil
+}
+
+func (a *Authorizer) CanAccessTask(ctx context.Context, principal dto.Principal, taskID uuid.UUID) error {
+	query, err := a.TasksFor(ctx, principal)
+	if err != nil {
+		return err
+	}
+	exists, err := query.Where(task.IDEQ(taskID)).Exist(ctx)
+	if err != nil {
+		return fmt.Errorf("authorize task access: %w", err)
+	}
+	if !exists {
+		return auth.ErrNotFound
+	}
+	return nil
+}
+
+func (a *Authorizer) ProjectsFor(ctx context.Context, principal dto.Principal) (*ent.ProjectQuery, error) {
+	tenantID, err := tenantContext(principal)
+	if err != nil {
+		return nil, err
+	}
+	member, err := a.activeMembership(ctx, principal, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	query := a.client.Project.Query().Where(project.TenantIDEQ(tenantID))
+	switch principal.Role {
+	case auth.RoleOrganizationAdmin, auth.RoleProjectManager:
+		return query, nil
+	case auth.RoleTeamMember:
+		return query.Where(project.HasProjectMembersWith(
+			projectmember.TenantIDEQ(tenantID),
+			projectmember.MembershipIDEQ(member.ID),
+			projectmember.StatusEQ(projectmember.StatusACTIVE),
+		)), nil
+	default:
+		return nil, auth.ErrForbidden
+	}
+}
+
+func (a *Authorizer) TasksFor(ctx context.Context, principal dto.Principal) (*ent.TaskQuery, error) {
+	tenantID, err := tenantContext(principal)
+	if err != nil {
+		return nil, err
+	}
+	member, err := a.activeMembership(ctx, principal, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	query := a.client.Task.Query().Where(
+		task.TenantIDEQ(tenantID),
+		task.HasProjectWith(project.TenantIDEQ(tenantID)),
+	)
+	switch principal.Role {
+	case auth.RoleOrganizationAdmin, auth.RoleProjectManager:
+		return query, nil
+	case auth.RoleTeamMember:
+		return query.Where(
+			task.AssignedMembershipIDEQ(member.ID),
+			task.HasProjectWith(project.HasProjectMembersWith(
+				projectmember.TenantIDEQ(tenantID),
+				projectmember.MembershipIDEQ(member.ID),
+				projectmember.StatusEQ(projectmember.StatusACTIVE),
+			)),
+		), nil
+	default:
+		return nil, auth.ErrForbidden
+	}
+}
+
+func (a *Authorizer) activeMembership(
+	ctx context.Context,
+	principal dto.Principal,
+	tenantID uuid.UUID,
+) (*ent.Membership, error) {
+	member, err := a.client.Membership.Query().
+		Where(
+			membership.UserIDEQ(principal.UserID),
+			membership.TenantIDEQ(tenantID),
+			membership.StatusEQ(membership.StatusACTIVE),
+		).
+		WithTenant().
+		WithRole().
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, auth.ErrForbidden
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load active tenant membership: %w", err)
+	}
+	if member.Edges.Tenant == nil ||
+		member.Edges.Tenant.Status != tenant.StatusACTIVE ||
+		member.Edges.Role == nil ||
+		member.Edges.Role.Code != principal.Role {
+		return nil, auth.ErrForbidden
+	}
+	return member, nil
+}
+
+func tenantContext(principal dto.Principal) (uuid.UUID, error) {
+	if !auth.IsTenantRole(principal.Role) || principal.TenantID == nil {
+		return uuid.Nil, auth.ErrForbidden
+	}
+	return *principal.TenantID, nil
+}

@@ -95,9 +95,9 @@ func (r *Repository) Register(
 		code string
 		name string
 	}{
-		{code: "ORGANIZATION_ADMIN", name: "Organization Admin"},
-		{code: "PROJECT_MANAGER", name: "Project Manager"},
-		{code: "TEAM_MEMBER", name: "Team Member"},
+		{code: auth.RoleOrganizationAdmin, name: "Organization Admin"},
+		{code: auth.RoleProjectManager, name: "Project Manager"},
+		{code: auth.RoleTeamMember, name: "Team Member"},
 	} {
 		createdRole, createErr := tx.Role.Create().
 			SetTenant(org).
@@ -108,7 +108,7 @@ func (r *Repository) Register(
 		if createErr != nil {
 			return Registration{}, registrationError(createErr)
 		}
-		if tenantRole.code == "ORGANIZATION_ADMIN" {
+		if tenantRole.code == auth.RoleOrganizationAdmin {
 			adminRole = createdRole
 		}
 	}
@@ -194,19 +194,8 @@ func (r *Repository) ResolveSession(ctx context.Context, claims dto.TokenClaims)
 	if account == nil || !account.IsActive {
 		return dto.Principal{}, auth.ErrInvalidToken
 	}
-
-	principal := dto.Principal{
-		UserID:    account.ID,
-		SessionID: session.ID,
-		Name:      account.Name,
-		Email:     account.Email,
-	}
 	if account.PlatformRole != nil {
-		if *account.PlatformRole != user.PlatformRoleSUPER_ADMIN || claims.Role != "SUPER_ADMIN" || claims.TenantID != nil {
-			return dto.Principal{}, auth.ErrInvalidToken
-		}
-		principal.Role = "SUPER_ADMIN"
-		return principal, nil
+		return principalForSession(account, session.ID, claims, nil)
 	}
 	if claims.TenantID == nil {
 		return dto.Principal{}, auth.ErrInvalidToken
@@ -215,7 +204,6 @@ func (r *Repository) ResolveSession(ctx context.Context, claims dto.TokenClaims)
 		Where(
 			membership.UserIDEQ(account.ID),
 			membership.TenantIDEQ(*claims.TenantID),
-			membership.StatusEQ(membership.StatusACTIVE),
 		).
 		WithRole().
 		WithTenant().
@@ -226,17 +214,50 @@ func (r *Repository) ResolveSession(ctx context.Context, claims dto.TokenClaims)
 	if err != nil {
 		return dto.Principal{}, fmt.Errorf("resolve user organization membership: %w", err)
 	}
-	if membershipRecord.Edges.Tenant == nil ||
-		membershipRecord.Edges.Tenant.Status != tenant.StatusACTIVE ||
-		membershipRecord.Edges.Role == nil ||
-		membershipRecord.Edges.Role.Code != claims.Role {
+	return principalForSession(account, session.ID, claims, membershipRecord)
+}
+
+func principalForSession(
+	account *ent.User,
+	sessionID uuid.UUID,
+	claims dto.TokenClaims,
+	member *ent.Membership,
+) (dto.Principal, error) {
+	if account == nil || !account.IsActive {
 		return dto.Principal{}, auth.ErrInvalidToken
 	}
-
-	tenantID := membershipRecord.TenantID
-	principal.Role = membershipRecord.Edges.Role.Code
+	principal := dto.Principal{
+		UserID:    account.ID,
+		SessionID: sessionID,
+		Name:      account.Name,
+		Email:     account.Email,
+	}
+	if account.PlatformRole != nil {
+		if *account.PlatformRole != user.PlatformRoleSUPER_ADMIN ||
+			claims.Role != auth.RoleSuperAdmin ||
+			claims.TenantID != nil ||
+			member != nil {
+			return dto.Principal{}, auth.ErrInvalidToken
+		}
+		principal.Role = auth.RoleSuperAdmin
+		return principal, nil
+	}
+	if claims.TenantID == nil ||
+		member == nil ||
+		member.UserID != account.ID ||
+		member.TenantID != *claims.TenantID ||
+		member.Status != membership.StatusACTIVE ||
+		member.Edges.Tenant == nil ||
+		member.Edges.Tenant.Status != tenant.StatusACTIVE ||
+		member.Edges.Role == nil ||
+		!auth.IsTenantRole(member.Edges.Role.Code) ||
+		member.Edges.Role.Code != claims.Role {
+		return dto.Principal{}, auth.ErrInvalidToken
+	}
+	tenantID := member.TenantID
+	principal.Role = member.Edges.Role.Code
 	principal.TenantID = &tenantID
-	principal.TenantName = membershipRecord.Edges.Tenant.Name
+	principal.TenantName = member.Edges.Tenant.Name
 	return principal, nil
 }
 

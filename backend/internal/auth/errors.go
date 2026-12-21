@@ -25,6 +25,8 @@ var (
 	ErrInvalidLogin   = &Error{Status: 401, Code: "invalid_credentials", Message: "Email or password is incorrect."}
 	ErrUnauthorized   = &Error{Status: 401, Code: "unauthorized", Message: "Authentication is required."}
 	ErrInvalidToken   = &Error{Status: 401, Code: "invalid_token", Message: "The access token is invalid or expired."}
+	ErrForbidden      = &Error{Status: 403, Code: "forbidden", Message: "You are not allowed to perform this action."}
+	ErrNotFound       = &Error{Status: 404, Code: "resource_not_found", Message: "The requested resource was not found."}
 	ErrConflict       = &Error{Status: 409, Code: "account_conflict", Message: "An account with those details already exists."}
 	ErrTenantContext  = &Error{
 		Status:  409,
