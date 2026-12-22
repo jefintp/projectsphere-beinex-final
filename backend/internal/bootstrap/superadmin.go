@@ -53,29 +53,47 @@ func EnsureSuperAdmin(ctx context.Context, client *ent.Client, config SuperAdmin
 	if exists {
 		return false, nil
 	}
+	if err := CreateSuperAdmin(ctx, client, config); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func CreateSuperAdmin(ctx context.Context, client *ent.Client, config SuperAdminConfig) error {
+	config.Email = strings.ToLower(strings.TrimSpace(config.Email))
+	config.Name = strings.TrimSpace(config.Name)
+	if _, err := mail.ParseAddress(config.Email); err != nil || config.Email == "" {
+		return errors.New("Super Admin email must be valid")
+	}
+	if config.Name == "" {
+		return errors.New("Super Admin name must not be empty")
+	}
+	if len(config.Password) < 12 || len(config.Password) > 72 {
+		return errors.New("Super Admin password must be between 12 and 72 characters")
+	}
 
 	emailExists, err := client.User.Query().Where(entuser.EmailEQ(config.Email)).Exist(ctx)
 	if err != nil {
-		return false, fmt.Errorf("check Super Admin email: %w", err)
+		return fmt.Errorf("check Super Admin email: %w", err)
 	}
 	if emailExists {
-		return false, fmt.Errorf("cannot bootstrap Super Admin: email %q already belongs to another user", config.Email)
+		return fmt.Errorf("cannot create Super Admin: email %q already belongs to another user", config.Email)
 	}
 
 	passwordHash, err := bcrypt.GenerateFromPassword([]byte(config.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return false, fmt.Errorf("hash initial Super Admin password: %w", err)
+		return fmt.Errorf("hash Super Admin password: %w", err)
 	}
 	if _, err := client.User.Create().
-		SetName(strings.TrimSpace(config.Name)).
+		SetName(config.Name).
 		SetEmail(config.Email).
 		SetPasswordHash(string(passwordHash)).
 		SetPlatformRole(entuser.PlatformRoleSUPER_ADMIN).
 		SetIsActive(true).
 		Save(ctx); err != nil {
-		return false, fmt.Errorf("create initial Super Admin: %w", err)
+		return fmt.Errorf("create Super Admin: %w", err)
 	}
-	return true, nil
+	return nil
 }
 
 func envOrDefault(key, fallback string) string {

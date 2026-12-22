@@ -134,6 +134,7 @@ Application variables include:
 | `CORS_ALLOWED_ORIGINS` | Allowed browser origins |
 | `PROJECTSPHERE_TEST_DATABASE_URL` | PostgreSQL integration-test DSN |
 | `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | Initial platform Super Admin bootstrap |
+| `NEW_SUPER_ADMIN_NAME`, `NEW_SUPER_ADMIN_EMAIL`, `NEW_SUPER_ADMIN_PASSWORD` | Additional CLI-created platform Super Admin |
 
 Compose variables are documented in [compose.env.example](compose.env.example).
 
@@ -145,6 +146,30 @@ are:
 
 Change these values outside local assessment and keep `SUPER_ADMIN_PASSWORD` out of source control and logs. This
 application password is separate from PostgreSQL role/database passwords.
+
+To provision another platform Super Admin with the host-run CLI:
+
+```powershell
+cd backend
+$env:NEW_SUPER_ADMIN_NAME = "Second Platform Admin"
+$env:NEW_SUPER_ADMIN_EMAIL = "superadmin2@example.com"
+$env:NEW_SUPER_ADMIN_PASSWORD = "<strong application password>"
+go run ./cmd/create-superadmin
+Remove-Item Env:NEW_SUPER_ADMIN_NAME, Env:NEW_SUPER_ADMIN_EMAIL, Env:NEW_SUPER_ADMIN_PASSWORD
+```
+
+Database `DB_*` variables must already point to the migrated ProjectSphere database. The command creates the user and
+will reject duplicate emails. For Docker, run the executable in the backend image with the database and new-user variables:
+
+```powershell
+docker compose run --rm -e NEW_SUPER_ADMIN_NAME="Second Platform Admin" `
+  -e NEW_SUPER_ADMIN_EMAIL="superadmin2@example.com" `
+  -e NEW_SUPER_ADMIN_PASSWORD="<strong application password>" `
+  backend /app/create-superadmin
+```
+
+Only control-plane operators should be able to run this command. It is separate from public registration and tenant
+user management, which cannot create platform Super Admin users.
 
 ## Migrations
 

@@ -9,7 +9,8 @@ RUN go mod download
 
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api \
-    && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate
+    && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate \
+    && CGO_ENABLED=0 go build -trimpath -o /out/create-superadmin ./cmd/create-superadmin
 
 FROM alpine:3.21
 
@@ -19,6 +20,7 @@ WORKDIR /app
 
 COPY --from=build /out/api /app/api
 COPY --from=build /out/migrate /app/migrate
+COPY --from=build /out/create-superadmin /app/create-superadmin
 
 EXPOSE 8080
 

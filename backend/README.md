@@ -23,6 +23,7 @@ The API server verifies the database schema at startup. Run migrations separatel
 backend/
   cmd/
     api/                 API server entry point and dependency wiring
+    create-superadmin/   One-shot CLI for provisioning additional platform Super Admins
     migrate/             Database migration command
   docs/
     projects-api.md      Project behavior, filters, and examples
@@ -147,6 +148,23 @@ On API startup, ProjectSphere creates an initial platform Super Admin only if no
 are `superadmin@projectsphere.local` / `ChangeMe123!`; override `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, and
 `SUPER_ADMIN_PASSWORD` for non-local use. The bootstrap password is an application login password, not a PostgreSQL role
 password. It is hashed before persistence and should be changed outside local assessment.
+
+To create an additional platform Super Admin, run the one-shot command from `backend/` after setting its three
+environment variables. The database must already be migrated:
+
+```powershell
+$env:NEW_SUPER_ADMIN_NAME = "Second Platform Admin"
+$env:NEW_SUPER_ADMIN_EMAIL = "superadmin2@example.com"
+$env:NEW_SUPER_ADMIN_PASSWORD = "<strong application password>"
+go run ./cmd/create-superadmin
+Remove-Item Env:NEW_SUPER_ADMIN_NAME, Env:NEW_SUPER_ADMIN_EMAIL, Env:NEW_SUPER_ADMIN_PASSWORD
+```
+
+In Docker Compose, use `docker compose run --rm` with the backend image and pass those variables with `-e`, followed by
+`/app/create-superadmin`. The command validates the input, bcrypt-hashes the password, creates an active
+`SUPER_ADMIN` without tenant membership, and fails if the email already belongs to a user. It never logs the password.
+Limit command execution and access to its environment variables to trusted platform operators; this is not a public API
+or tenant-user-management feature.
 
 1. `POST /api/v1/auth/register` creates a tenant, the initial Organization Admin, and tenant roles in one transaction.
    Passwords are bcrypt-hashed. Registration does not accept a role or tenant ID.
