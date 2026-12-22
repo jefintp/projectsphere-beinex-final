@@ -15,12 +15,11 @@
 | Playwright discovery | `npx playwright test --list` | Passed: 2 E2E tests discovered |
 | Playwright E2E | Not run locally | Requires PostgreSQL and a running backend; CI is configured to run it |
 | Docker Compose | Not rerun with these changes | Verify in the target environment |
-| GitHub Actions | [Run 51167170566](https://github.com/jefintp/projectsphere-beinex-final/actions/runs/51167170566) | Backend failed on incomplete project/task update payloads in the integration fixture; frontend passed; Docker and E2E were skipped. The fixture fix passes locally and is awaiting a new CI run. |
+| GitHub Actions | [Run 51169809146](https://github.com/jefintp/projectsphere-beinex-final/actions/runs/51169809146) | Passed: Backend, Frontend, Docker image builds, and Playwright E2E |
 
 PostgreSQL-backed integration tests require a **disposable, migrated** database and the
 `PROJECTSPHERE_TEST_DATABASE_URL` environment variable. The latest local verification started a disposable PostgreSQL 16
-container, applied migrations, and ran `go test -count=1 ./...`. CI must be rerun after pushing the fixture fix to confirm
-the hosted backend job and its dependent Docker/E2E jobs.
+container, applied migrations, and ran `go test -count=1 ./...`. The hosted workflow also passed against the pushed fix.
 
 ## Important regression cases
 
@@ -45,7 +44,6 @@ The database workflow, tenant-isolation, and audit assertions ran locally agains
 
 ## Remaining verification
 
-- Push the integration-fixture fix and confirm the PostgreSQL, Docker, and Playwright jobs pass in GitHub Actions.
 - Re-run Docker Compose checks against the final code.
 - Record final screenshots/demo after a verified live run.
 - Obtain an independent security review before production deployment.

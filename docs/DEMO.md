@@ -13,7 +13,7 @@
 10. **Tenant isolation:** Attempt to open Organization B project/task from Organization A. Show safe rejection/not-found.
 11. **Super Admin separation:** If ready, show platform organization status management and explain that Super Admin does
     not receive implicit tenant business access.
-12. **CI:** Open GitHub Actions run `50978182973`, show Backend/Frontend/Docker jobs.
+12. **CI:** Open the latest successful GitHub Actions run and show Backend, Frontend, Docker, and end-to-end jobs.
 
 Prepare test organizations/accounts in advance for a smooth live demo. Do not expose real credentials or use production
 secrets. Keep a second organization ready for tenant-isolation demonstration.
