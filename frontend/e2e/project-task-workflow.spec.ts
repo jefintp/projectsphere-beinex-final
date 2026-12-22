@@ -74,7 +74,13 @@ test('organization setup leads to team member task status and comment workflow',
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).not.toHaveURL(/login/);
 
-  await page.goto(`/tasks/${taskData.task.id}`);
+  await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await expect(page).toHaveURL(/\/tasks(?:\/)?$/);
+  await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
+  await page
+    .getByRole('link', { name: `E2E Task ${suffix}` })
+    .first()
+    .click();
   await expect(page.getByRole('heading', { name: `E2E Task ${suffix}` })).toBeVisible();
   await page.getByLabel('Change status').selectOption('IN_PROGRESS');
   await page.getByRole('button', { name: 'Update status' }).click();
