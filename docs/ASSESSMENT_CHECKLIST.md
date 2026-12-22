@@ -13,10 +13,10 @@
 | Comments | Implemented | Task comment API/frontend |
 | Attachments | Implemented | Local secure upload/list/download |
 | Notifications | Implemented | Database-backed event/API/frontend |
-| Audit logging | Implemented; integration verification pending | Tenant/platform audit APIs, mutation events, dashboard activity, and PostgreSQL event assertions |
+| Audit logging | Implemented and PostgreSQL integration-tested | Tenant/platform audit APIs, mutation events, dashboard activity, and database assertions |
 | Super Admin tenant management | Implemented | Platform organization routes/screen |
 | Docker Compose | Implemented and locally verified | PostgreSQL, migrate, backend, frontend |
-| GitHub Actions | Configured; latest run pending | PostgreSQL migrations/integration tests and Playwright workflow are included |
+| GitHub Actions | Configured; latest run failed, local fixture fix verified | Backend failed because an integration test omitted required project priority and cleared its due date; frontend passed; Docker/E2E skipped. Push the fix and confirm a green run. |
 | README/setup docs | Updated | Root and component documentation |
 | ER/architecture diagrams | Added | Mermaid docs |
 | API docs | Updated | OpenAPI covers platform, audit, password, user-activation, project-priority and dashboard routes |

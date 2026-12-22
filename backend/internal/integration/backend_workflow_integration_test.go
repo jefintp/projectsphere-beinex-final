@@ -206,7 +206,7 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	projectB := createProject(t, post, adminBToken, "Project B")
 	requireStatus(t, put("/api/v1/projects/"+projectA.ID.String(), adminAToken, map[string]any{
 		"name": "Project A Updated", "description": "Updated project description",
-		"status": "ACTIVE",
+		"status": "ACTIVE", "priority": "MEDIUM",
 	}), http.StatusOK)
 	requireStatus(t, get("/api/v1/projects/"+projectA.ID.String(), adminAToken), http.StatusOK)
 	requireStatus(t, post("/api/v1/projects", adminAToken, map[string]string{
@@ -272,6 +272,7 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	requireStatus(t, get(taskPathA, adminAToken), http.StatusOK)
 	requireStatus(t, put(taskPathA, adminAToken, map[string]string{
 		"title": "Task A Updated", "description": "Updated details", "priority": "HIGH",
+		"due_date": taskA.DueDate,
 	}), http.StatusOK)
 	requireStatus(t, patch(taskPathA+"/assignee", adminAToken, map[string]string{
 		"assigned_user_id": teamA.ID.String(),
@@ -742,8 +743,9 @@ type integrationProject struct {
 }
 
 type integrationTask struct {
-	ID     uuid.UUID `json:"id"`
-	Status string    `json:"status"`
+	ID      uuid.UUID `json:"id"`
+	Status  string    `json:"status"`
+	DueDate string    `json:"due_date"`
 }
 
 func integrationRouter(t *testing.T, client *ent.Client) *gin.Engine {

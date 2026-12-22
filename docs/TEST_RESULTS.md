@@ -4,9 +4,9 @@
 
 | Area | Command/check | Result |
 |---|---|---|
-| Backend | `go test -count=1 ./...` from `backend/` | Passed |
+| Backend | `go test -count=1 ./...` from `backend/` with disposable PostgreSQL 16 and migrations | Passed, including PostgreSQL integration tests |
 | Backend static analysis | `go vet ./...` from `backend/` | Passed |
-| PostgreSQL integration | `go test -count=1 -v ./internal/integration` | Skipped: `PROJECTSPHERE_TEST_DATABASE_URL` is not configured |
+| PostgreSQL integration | Included in the full backend run above | Passed |
 | Frontend unit tests | `npm test -- --watch=false` from `frontend/` | Passed: 17 files, 41 tests |
 | Frontend lint | `npm run lint` | Passed |
 | Frontend formatting | `npm run format:check` | Passed |
@@ -15,12 +15,12 @@
 | Playwright discovery | `npx playwright test --list` | Passed: 2 E2E tests discovered |
 | Playwright E2E | Not run locally | Requires PostgreSQL and a running backend; CI is configured to run it |
 | Docker Compose | Not rerun with these changes | Verify in the target environment |
-| GitHub Actions | Not run with these changes | Check the latest workflow run |
+| GitHub Actions | [Run 51167170566](https://github.com/jefintp/projectsphere-beinex-final/actions/runs/51167170566) | Backend failed on incomplete project/task update payloads in the integration fixture; frontend passed; Docker and E2E were skipped. The fixture fix passes locally and is awaiting a new CI run. |
 
 PostgreSQL-backed integration tests require a **disposable, migrated** database and the
-`PROJECTSPHERE_TEST_DATABASE_URL` environment variable. The CI workflow now starts PostgreSQL, applies migrations, and
-runs backend integration tests. A separate CI job starts the API and runs the Playwright workflow against the database.
-Those workflow jobs still need a successful GitHub Actions run to confirm in that environment.
+`PROJECTSPHERE_TEST_DATABASE_URL` environment variable. The latest local verification started a disposable PostgreSQL 16
+container, applied migrations, and ran `go test -count=1 ./...`. CI must be rerun after pushing the fixture fix to confirm
+the hosted backend job and its dependent Docker/E2E jobs.
 
 ## Important regression cases
 
@@ -41,12 +41,11 @@ Those workflow jobs still need a successful GitHub Actions run to confirm in tha
 | AUD-1 | Audit | Project/task/comment mutations | Tenant audit log records actor/action/entity |
 | ADM-1 | Platform | Tenant role calls platform organization API | Forbidden |
 
-The database workflow and audit assertions are present in PostgreSQL integration tests; they were not executed locally
-because no disposable database URL was available.
+The database workflow, tenant-isolation, and audit assertions ran locally against a disposable PostgreSQL database.
 
 ## Remaining verification
 
-- Run the new PostgreSQL and Playwright jobs in GitHub Actions.
+- Push the integration-fixture fix and confirm the PostgreSQL, Docker, and Playwright jobs pass in GitHub Actions.
 - Re-run Docker Compose checks against the final code.
 - Record final screenshots/demo after a verified live run.
 - Obtain an independent security review before production deployment.
