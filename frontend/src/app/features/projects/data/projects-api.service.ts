@@ -61,11 +61,8 @@ export class ProjectsApiService {
     });
   }
 
-  listEligibleMembers(projectId: string, search = ''): Observable<EligibleMemberListResponse> {
-    let params = new HttpParams().set('page', 1).set('page_size', 100);
-    if (search.trim()) {
-      params = params.set('q', search.trim());
-    }
+  listEligibleMembers(projectId: string): Observable<EligibleMemberListResponse> {
+    const params = new HttpParams().set('page', 1).set('page_size', 100);
     return this.http.get<EligibleMemberListResponse>(
       `${this.projectsUrl}/${encodeURIComponent(projectId)}/eligible-members`,
       { params },

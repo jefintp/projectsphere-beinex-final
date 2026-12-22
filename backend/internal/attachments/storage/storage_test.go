@@ -1,6 +1,8 @@
 package storage
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -9,6 +11,64 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestDetectMediaTypeRecognizesWordFormats(t *testing.T) {
+	t.Run("legacy doc", func(t *testing.T) {
+		content := make([]byte, 1024)
+		copy(content, []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1})
+		copy(content[592:], []byte{
+			0x06, 0x09, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+			0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46,
+		})
+		if got := DetectMediaType(content); got != "application/msword" {
+			t.Fatalf("legacy DOC MIME type = %q, want application/msword", got)
+		}
+	})
+
+	t.Run("docx", func(t *testing.T) {
+		var content bytes.Buffer
+		archive := zip.NewWriter(&content)
+		for _, name := range []string{"[Content_Types].xml", "word/document.xml"} {
+			entry, err := archive.Create(name)
+			if err != nil {
+				t.Fatalf("create DOCX entry %q: %v", name, err)
+			}
+			if _, err := entry.Write([]byte("<document/>")); err != nil {
+				t.Fatalf("write DOCX entry %q: %v", name, err)
+			}
+		}
+		if err := archive.Close(); err != nil {
+			t.Fatalf("close DOCX archive: %v", err)
+		}
+		if got := DetectMediaType(content.Bytes()); got != "application/vnd.openxmlformats-officedocument.wordprocessingml.document" {
+			t.Fatalf("DOCX MIME type = %q, want Word Open XML document", got)
+		}
+
+		var genericZip bytes.Buffer
+		archive = zip.NewWriter(&genericZip)
+		entry, err := archive.Create("report.txt")
+		if err != nil {
+			t.Fatalf("create generic ZIP entry: %v", err)
+		}
+		if _, err := entry.Write([]byte("not a Word document")); err != nil {
+			t.Fatalf("write generic ZIP entry: %v", err)
+		}
+		if err := archive.Close(); err != nil {
+			t.Fatalf("close generic ZIP archive: %v", err)
+		}
+		if got := DetectMediaType(genericZip.Bytes()); got != "application/zip" {
+			t.Fatalf("generic ZIP MIME type = %q, want application/zip", got)
+		}
+	})
+
+	t.Run("unrelated compound document", func(t *testing.T) {
+		content := make([]byte, 1024)
+		copy(content, []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1})
+		if got := DetectMediaType(content); got != "application/x-ole-storage" {
+			t.Fatalf("generic compound file MIME type = %q, want application/x-ole-storage", got)
+		}
+	})
+}
 
 func TestLocalStorageStoresAndOpensOpaqueObject(t *testing.T) {
 	local, err := NewLocal(filepath.Join(t.TempDir(), "attachments"))

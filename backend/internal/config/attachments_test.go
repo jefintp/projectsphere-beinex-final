@@ -9,7 +9,10 @@ func TestLoadAttachmentConfigValidatesAndParsesRestrictions(t *testing.T) {
 	storageDir := filepath.Join(t.TempDir(), "files")
 	t.Setenv("ATTACHMENT_STORAGE_DIR", storageDir)
 	t.Setenv("ATTACHMENT_MAX_BYTES", "2048")
-	t.Setenv("ATTACHMENT_ALLOWED_CONTENT_TYPES", "text/plain, application/pdf")
+	t.Setenv(
+		"ATTACHMENT_ALLOWED_CONTENT_TYPES",
+		"text/plain, application/pdf, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	)
 
 	cfg, err := LoadAttachmentConfig()
 	if err != nil {
@@ -17,7 +20,7 @@ func TestLoadAttachmentConfigValidatesAndParsesRestrictions(t *testing.T) {
 	}
 	if cfg.StorageDir != filepath.Clean(storageDir) ||
 		cfg.MaxFileSizeBytes != 2048 ||
-		len(cfg.AllowedContentTypes) != 2 {
+		len(cfg.AllowedContentTypes) != 4 {
 		t.Fatalf("loaded attachment configuration = %+v", cfg)
 	}
 	if _, allowed := cfg.AllowedContentTypes["text/plain"]; !allowed {
@@ -25,6 +28,12 @@ func TestLoadAttachmentConfigValidatesAndParsesRestrictions(t *testing.T) {
 	}
 	if _, allowed := cfg.AllowedContentTypes["application/pdf"]; !allowed {
 		t.Fatal("configured application/pdf media type was not allowed")
+	}
+	if _, allowed := cfg.AllowedContentTypes["application/msword"]; !allowed {
+		t.Fatal("configured application/msword media type was not allowed")
+	}
+	if _, allowed := cfg.AllowedContentTypes["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]; !allowed {
+		t.Fatal("configured DOCX media type was not allowed")
 	}
 }
 

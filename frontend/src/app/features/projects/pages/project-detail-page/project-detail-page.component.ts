@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, finalize } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -11,7 +10,7 @@ import type { EligibleMember, Project, ProjectMember, Task } from '../../models/
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, ReactiveFormsModule, RouterLink],
+  imports: [DatePipe, RouterLink],
   selector: 'app-project-detail-page',
   styleUrl: './project-detail-page.component.scss',
   templateUrl: './project-detail-page.component.html',
@@ -20,7 +19,6 @@ export class ProjectDetailPageComponent {
   private readonly api = inject(ProjectsApiService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly projectId = this.route.snapshot.paramMap.get('projectId');
 
@@ -28,6 +26,7 @@ export class ProjectDetailPageComponent {
   protected readonly members = signal<ProjectMember[]>([]);
   protected readonly tasks = signal<Task[]>([]);
   protected readonly eligibleMembers = signal<EligibleMember[]>([]);
+  protected readonly eligibleMemberCount = signal(0);
   protected readonly totalMembers = signal(0);
   protected readonly memberPage = signal(1);
   protected readonly totalTasks = signal(0);
@@ -40,6 +39,7 @@ export class ProjectDetailPageComponent {
   protected readonly eligibleError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly selectedUserId = signal('');
+  protected readonly eligibleSearch = signal('');
   protected readonly canManage = computed(() => {
     const role = this.auth.currentUser()?.role;
     return role === 'ORGANIZATION_ADMIN' || role === 'PROJECT_MANAGER';
@@ -48,7 +48,15 @@ export class ProjectDetailPageComponent {
   protected readonly progress = computed(() =>
     this.totalTasks() === 0 ? 0 : Math.round((this.completedTasks() / this.totalTasks()) * 100),
   );
-  protected readonly eligibleSearch = this.formBuilder.nonNullable.group({ q: [''] });
+  protected readonly filteredEligibleMembers = computed(() => {
+    const query = this.eligibleSearch().trim().toLocaleLowerCase();
+    if (!query) {
+      return [];
+    }
+    return this.eligibleMembers().filter(({ user }) =>
+      [user.name, user.email].some((value) => value.toLocaleLowerCase().includes(query)),
+    );
+  });
 
   constructor() {
     this.loadProject();
@@ -109,14 +117,16 @@ export class ProjectDetailPageComponent {
       });
   }
 
-  searchEligibleMembers(): void {
-    this.loadEligibleMembers();
+  updateEligibleSearch(event: Event): void {
+    if (event.target instanceof HTMLInputElement) {
+      this.eligibleSearch.set(event.target.value);
+      this.selectedUserId.set('');
+    }
   }
 
-  selectMember(event: Event): void {
-    if (event.target instanceof HTMLSelectElement) {
-      this.selectedUserId.set(event.target.value);
-    }
+  selectMember(member: EligibleMember): void {
+    this.selectedUserId.set(member.user.id);
+    this.eligibleSearch.set(`${member.user.name} · ${member.user.email}`);
   }
 
   addMember(): void {
@@ -138,6 +148,7 @@ export class ProjectDetailPageComponent {
           const chosen = this.eligibleMembers().find((eligible) => eligible.user.id === userId);
           this.successMessage.set(chosen ? `${chosen.user.name} was added to the project.` : 'Project member added.');
           this.selectedUserId.set('');
+          this.eligibleSearch.set('');
           this.memberPage.set(1);
           this.loadProject();
         },
@@ -181,7 +192,7 @@ export class ProjectDetailPageComponent {
     this.eligibleLoading.set(true);
     this.eligibleError.set(null);
     this.api
-      .listEligibleMembers(this.projectId, this.eligibleSearch.controls.q.value)
+      .listEligibleMembers(this.projectId)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.eligibleLoading.set(false)),
@@ -189,6 +200,7 @@ export class ProjectDetailPageComponent {
       .subscribe({
         next: (response) => {
           this.eligibleMembers.set(response.users);
+          this.eligibleMemberCount.set(response.total);
           if (!response.users.some((candidate) => candidate.user.id === this.selectedUserId())) {
             this.selectedUserId.set('');
           }

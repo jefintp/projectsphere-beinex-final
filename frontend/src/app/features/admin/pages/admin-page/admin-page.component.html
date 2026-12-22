@@ -77,7 +77,7 @@
   }
 
   @if (loading()) {
-    <p aria-live="polite">Loading organizations and audit logs...</p>
+    <p aria-live="polite">Loading organizations...</p>
   } @else {
     <section aria-labelledby="organizations-title">
       <h2 id="organizations-title">Organizations</h2>
@@ -99,7 +99,18 @@
             <tbody>
               @for (organization of organizations(); track organization.id) {
                 <tr>
-                  <td>{{ organization.name }}</td>
+                  <td>
+                    <button
+                      class="organization-name-button"
+                      type="button"
+                      [attr.aria-expanded]="selectedOrganizationId() === organization.id"
+                      aria-controls="organization-details"
+                      (click)="viewOrganization(organization)"
+                    >
+                      {{ organization.name }}
+                    </button>
+                    <small>Tenant ID: {{ organization.id }}</small>
+                  </td>
                   <td>
                     {{ organization.contact_name || '-' }}
                     <small>{{
@@ -132,21 +143,70 @@
       }
     </section>
 
-    <section aria-labelledby="audit-title">
-      <h2 id="audit-title">Platform audit log</h2>
-      @if (auditLogs().length === 0) {
-        <p class="empty-state">No platform audit events.</p>
-      } @else {
-        <div class="audit-list">
-          @for (log of auditLogs(); track log.id) {
-            <article>
-              <strong>{{ log.action }}</strong>
-              <span>{{ log.entity_type }} · {{ log.entity_id }}</span>
-              <time [attr.datetime]="log.created_at">{{ log.created_at | date: 'medium' }}</time>
-            </article>
-          }
-        </div>
-      }
-    </section>
+    @if (selectedOrganization(); as organization) {
+      <section
+        id="organization-details"
+        class="detail-panel organization-details"
+        aria-labelledby="organization-details-title"
+        aria-live="polite"
+      >
+        <header class="details-header">
+          <div>
+            <p class="eyebrow">ORGANIZATION DETAILS</p>
+            <h2 id="organization-details-title">{{ organization.name }}</h2>
+          </div>
+          <button type="button" (click)="closeOrganizationDetails()">Close details</button>
+        </header>
+
+        @if (organizationDetailsLoading()) {
+          <p class="details-loading">Loading latest organization details...</p>
+        }
+        @if (organizationDetailsError(); as message) {
+          <div class="notice notice-error" role="alert">
+            <span>{{ message }}</span>
+            <button type="button" (click)="retryOrganizationDetails()">Retry</button>
+          </div>
+        }
+
+        <dl class="organization-details-grid">
+          <div>
+            <dt>Status</dt>
+            <dd>
+              <span class="status" [class.status-inactive]="organization.status === 'INACTIVE'">
+                {{ organization.status }}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>Tenant ID</dt>
+            <dd>{{ organization.id }}</dd>
+          </div>
+          <div>
+            <dt>Slug</dt>
+            <dd>{{ organization.slug }}</dd>
+          </div>
+          <div>
+            <dt>Contact person</dt>
+            <dd>{{ organization.contact_name || 'Not provided' }}</dd>
+          </div>
+          <div>
+            <dt>Contact email</dt>
+            <dd>{{ organization.contact_email || 'Not provided' }}</dd>
+          </div>
+          <div>
+            <dt>Contact phone</dt>
+            <dd>{{ organization.contact_phone || 'Not provided' }}</dd>
+          </div>
+          <div>
+            <dt>Registered</dt>
+            <dd>{{ organization.created_at | date: 'medium' }}</dd>
+          </div>
+          <div>
+            <dt>Last updated</dt>
+            <dd>{{ organization.updated_at | date: 'medium' }}</dd>
+          </div>
+        </dl>
+      </section>
+    }
   }
 </section>

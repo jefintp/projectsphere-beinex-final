@@ -7,13 +7,19 @@ import (
 	"fmt"
 	"io"
 	"mime"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
 )
+
+const mediaTypeDetectionLimit uint32 = 8192
+
+func init() {
+	mimetype.SetLimit(mediaTypeDetectionLimit)
+}
 
 var (
 	ErrSizeLimit      = errors.New("attachment exceeds size limit")
@@ -98,7 +104,7 @@ func (s *LocalStorage) Store(ctx context.Context, source io.Reader, maxBytes int
 	}()
 
 	var prefix bytes.Buffer
-	prefixWriter := &prefixCapture{buffer: &prefix, maxBytes: 512}
+	prefixWriter := &prefixCapture{buffer: &prefix, maxBytes: int(mediaTypeDetectionLimit)}
 	limited := io.LimitReader(&contextReader{ctx: ctx, reader: io.TeeReader(source, prefixWriter)}, maxBytes+1)
 	size, err := io.Copy(file, limited)
 	if err != nil {
@@ -176,7 +182,7 @@ func (s *LocalStorage) objectPath(key string) (string, error) {
 }
 
 func DetectMediaType(content []byte) string {
-	mediaType, _, err := mime.ParseMediaType(http.DetectContentType(content))
+	mediaType, _, err := mime.ParseMediaType(mimetype.Detect(content).String())
 	if err != nil {
 		return "application/octet-stream"
 	}

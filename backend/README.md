@@ -71,7 +71,7 @@ root `.env` to be loaded. Start with the repository's root `.env.example`; do no
 | `HTTP_ADDR` | No | `:8080` | HTTP listen address |
 | `ATTACHMENT_STORAGE_DIR` | No | `var/attachments` | Private local storage directory, relative to the process working directory |
 | `ATTACHMENT_MAX_BYTES` | No | `10485760` | Maximum uploaded file size in bytes; positive integer |
-| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | No | `application/pdf,image/jpeg,image/png,text/plain` | Comma-separated exact media types, detected from file content |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | No | `application/pdf,image/jpeg,image/png,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document` | Comma-separated exact media types, detected from file content |
 
 Use distinct, random secrets outside local development. Do not send secrets, password hashes, or JWTs to logs or source
 control.

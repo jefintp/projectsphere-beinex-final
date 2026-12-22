@@ -168,6 +168,45 @@ button:disabled {
   opacity: 0.55;
 }
 
+.organization-name-button {
+  background: transparent;
+  border: 0;
+  color: var(--color-brand-strong);
+  font-weight: 650;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.organization-details {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.details-header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.organization-details-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  margin: 0;
+}
+
+.organization-details-grid dt {
+  color: var(--color-muted);
+}
+
+.organization-details-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .status {
   background: var(--color-success-surface);
   border-radius: 999px;

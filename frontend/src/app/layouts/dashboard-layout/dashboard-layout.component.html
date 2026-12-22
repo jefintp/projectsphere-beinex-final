@@ -37,7 +37,13 @@
     >
       <p class="nav-caption">WORKSPACE</p>
       @for (item of navigationItems(); track item.path) {
-        <a class="nav-link" [routerLink]="item.path" routerLinkActive="nav-link-active" (click)="closeNavigation()">
+        <a
+          class="nav-link"
+          [routerLink]="item.path"
+          routerLinkActive="nav-link-active"
+          [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+          (click)="closeNavigation()"
+        >
           {{ item.label }}
         </a>
       }

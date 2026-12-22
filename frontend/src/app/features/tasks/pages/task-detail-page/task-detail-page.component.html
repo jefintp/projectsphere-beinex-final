@@ -251,7 +251,8 @@
           </div>
         }
         <p id="task-attachment-hint" class="task-attachment-hint">
-          Allowed file types and the maximum size are enforced by the server.
+          Allowed file types: PDF, JPEG, PNG, plain text, Word (.doc), and Word (.docx). Maximum file size: 10 MB. These
+          defaults may vary by deployment; the server validates every upload.
         </p>
         <button class="primary-button" type="submit" [disabled]="attachmentUploading() || !selectedAttachment()">
           {{ attachmentUploading() ? 'Uploading...' : 'Upload file' }}

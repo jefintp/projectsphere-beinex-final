@@ -13,6 +13,7 @@ interface NavigationItem {
   label: string;
   path: string;
   roles: readonly UserRole[];
+  exact?: boolean;
 }
 
 const navigation: readonly NavigationItem[] = [
@@ -31,7 +32,8 @@ const navigation: readonly NavigationItem[] = [
     path: '/account/password',
     roles: ['SUPER_ADMIN', 'ORGANIZATION_ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'],
   },
-  { label: 'Platform admin', path: '/admin', roles: ['SUPER_ADMIN'] },
+  { label: 'Platform admin', path: '/admin', roles: ['SUPER_ADMIN'], exact: true },
+  { label: 'Platform audit log', path: '/admin/audit-logs', roles: ['SUPER_ADMIN'], exact: true },
 ];
 
 @Component({

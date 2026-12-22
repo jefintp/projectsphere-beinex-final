@@ -76,41 +76,63 @@
         </header>
 
         @if (canManage() && currentProject.status !== 'ARCHIVED') {
-          <form class="eligible-search" [formGroup]="eligibleSearch" (ngSubmit)="searchEligibleMembers()">
-            <label>
-              <span>Find organization users to add</span>
-              <input formControlName="q" type="search" placeholder="Search by name or email" />
-            </label>
-            <button class="secondary-button" type="submit" [disabled]="eligibleLoading()">Search users</button>
-          </form>
-
-          @if (eligibleLoading()) {
-            <p class="subtle-message" aria-live="polite">Loading eligible users...</p>
-          } @else if (eligibleError(); as message) {
-            <p class="state-message state-error" role="alert">{{ message }}</p>
-          } @else if (eligibleMembers().length === 0) {
-            <p class="subtle-message">No eligible organization users match this search.</p>
-          } @else {
-            <div class="add-member-row">
+          <div class="eligible-picker">
+            <div class="eligible-search">
               <label>
-                <span>Choose a user</span>
-                <select [value]="selectedUserId()" (change)="selectMember($event)" [disabled]="memberLoading()">
-                  <option value="">Select a user...</option>
-                  @for (eligible of eligibleMembers(); track eligible.user.id) {
-                    <option [value]="eligible.user.id">{{ eligible.user.name }} · {{ eligible.role_code }}</option>
-                  }
-                </select>
+                <span>Find organization users to add</span>
+                <input
+                  id="eligible-member-search"
+                  type="search"
+                  placeholder="Search by name or email"
+                  autocomplete="off"
+                  [value]="eligibleSearch()"
+                  [disabled]="eligibleLoading() || memberLoading()"
+                  (input)="updateEligibleSearch($event)"
+                />
               </label>
               <button
                 class="primary-button"
                 type="button"
-                [disabled]="!selectedUserId() || memberLoading()"
+                [disabled]="!selectedUserId() || memberLoading() || eligibleLoading()"
                 (click)="addMember()"
               >
                 Add member
               </button>
             </div>
-          }
+
+            @if (eligibleLoading()) {
+              <p class="subtle-message" aria-live="polite">Loading eligible users...</p>
+            } @else if (eligibleError(); as message) {
+              <p class="state-message state-error" role="alert">{{ message }}</p>
+            } @else if (eligibleSearch().trim() && filteredEligibleMembers().length === 0) {
+              <p class="subtle-message">No organization users match this search.</p>
+            } @else if (filteredEligibleMembers().length > 0) {
+              <div class="eligible-options">
+                @for (eligible of filteredEligibleMembers(); track eligible.user.id) {
+                  <button
+                    class="secondary-button eligible-option"
+                    type="button"
+                    [disabled]="memberLoading()"
+                    (click)="selectMember(eligible)"
+                  >
+                    <span
+                      ><strong>{{ eligible.user.name }}</strong> · <small>{{ eligible.user.email }}</small></span
+                    >
+                  </button>
+                }
+              </div>
+            } @else if (eligibleMembers().length === 0) {
+              <p class="subtle-message">No eligible organization users are available to add.</p>
+            } @else {
+              <p class="subtle-message">Start typing a name or email to find an organization user.</p>
+            }
+
+            @if (eligibleMemberCount() > eligibleMembers().length) {
+              <p class="eligible-limit-message">
+                Showing {{ eligibleMembers().length }} of {{ eligibleMemberCount() }} eligible users.
+              </p>
+            }
+          </div>
         }
 
         @if (memberError(); as message) {

@@ -219,6 +219,9 @@ describe('TaskDetailPageComponent', () => {
     http.expectOne('http://localhost:8080/api/v1/tasks/task-1/attachments').flush({ attachments: [] });
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.textContent).toContain('PDF, JPEG, PNG, plain text, Word (.doc), and Word (.docx)');
+    expect(fixture.nativeElement.textContent).toContain('Maximum file size: 10 MB');
+
     const file = new File(['report body'], 'report.txt', { type: 'text/plain' });
     const fileInput = fixture.nativeElement.querySelector('#task-attachment-file') as HTMLInputElement;
     Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });

@@ -28,7 +28,7 @@ func LoadAttachmentConfig() (AttachmentConfig, error) {
 	}
 	allowedContentTypes, err := parseAllowedContentTypes(env(
 		"ATTACHMENT_ALLOWED_CONTENT_TYPES",
-		"application/pdf,image/jpeg,image/png,text/plain",
+		"application/pdf,image/jpeg,image/png,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 	))
 	if err != nil {
 		return AttachmentConfig{}, err

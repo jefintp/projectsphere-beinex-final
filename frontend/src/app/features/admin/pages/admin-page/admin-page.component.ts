@@ -5,7 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { AdminApiService } from '../../data/admin-api.service';
-import type { AuditLog, CreateOrganizationRequest, Organization } from '../../models/admin.models';
+import type { CreateOrganizationRequest, Organization } from '../../models/admin.models';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,7 +20,10 @@ export class AdminPageComponent {
   private readonly formBuilder = inject(FormBuilder);
 
   protected readonly organizations = signal<Organization[]>([]);
-  protected readonly auditLogs = signal<AuditLog[]>([]);
+  protected readonly selectedOrganization = signal<Organization | null>(null);
+  protected readonly selectedOrganizationId = signal<string | null>(null);
+  protected readonly organizationDetailsLoading = signal(false);
+  protected readonly organizationDetailsError = signal<string | null>(null);
   protected readonly loading = signal(true);
   protected readonly creating = signal(false);
   protected readonly createFormOpen = signal(false);
@@ -36,6 +39,7 @@ export class AdminPageComponent {
     admin_email: ['', [Validators.required, Validators.email, Validators.maxLength(320)]],
     admin_password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(72)]],
   });
+  private organizationDetailsRequestId = 0;
 
   constructor() {
     this.load();
@@ -124,9 +128,38 @@ export class AdminPageComponent {
           this.organizations.update((items) =>
             items.map((item) => (item.id === organization.id ? response.organization : item)),
           );
+          this.selectedOrganization.update((selected) =>
+            selected?.id === organization.id ? response.organization : selected,
+          );
         },
         error: () => this.error.set('Organization status could not be updated.'),
       });
+  }
+
+  viewOrganization(organization: Organization): void {
+    if (this.selectedOrganizationId() === organization.id) {
+      this.closeOrganizationDetails();
+      return;
+    }
+
+    this.selectedOrganizationId.set(organization.id);
+    this.selectedOrganization.set(organization);
+    this.loadOrganizationDetails(organization.id);
+  }
+
+  closeOrganizationDetails(): void {
+    this.organizationDetailsRequestId += 1;
+    this.selectedOrganizationId.set(null);
+    this.selectedOrganization.set(null);
+    this.organizationDetailsError.set(null);
+    this.organizationDetailsLoading.set(false);
+  }
+
+  retryOrganizationDetails(): void {
+    const organizationId = this.selectedOrganizationId();
+    if (organizationId) {
+      this.loadOrganizationDetails(organizationId);
+    }
   }
 
   private load(): void {
@@ -134,27 +167,40 @@ export class AdminPageComponent {
     this.error.set(null);
     this.api
       .listOrganizations()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
       .subscribe({
-        next: (response) => {
-          this.organizations.set(response.organizations);
-          this.api
-            .listAuditLogs()
-            .pipe(
-              takeUntilDestroyed(this.destroyRef),
-              finalize(() => this.loading.set(false)),
-            )
-            .subscribe({
-              next: (auditResponse) => this.auditLogs.set(auditResponse.logs),
-              error: () => {
-                this.error.set('Organizations loaded, but audit logs could not be loaded.');
-                this.loading.set(false);
-              },
-            });
+        next: (response) => this.organizations.set(response.organizations),
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
+      });
+  }
+
+  private loadOrganizationDetails(organizationId: string): void {
+    const requestId = ++this.organizationDetailsRequestId;
+    this.organizationDetailsError.set(null);
+    this.organizationDetailsLoading.set(true);
+    this.api
+      .getOrganization(organizationId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (requestId === this.organizationDetailsRequestId) {
+            this.organizationDetailsLoading.set(false);
+          }
+        }),
+      )
+      .subscribe({
+        next: ({ organization }) => {
+          if (requestId === this.organizationDetailsRequestId) {
+            this.selectedOrganization.set(organization);
+          }
         },
-        error: () => {
-          this.error.set('Organizations could not be loaded.');
-          this.loading.set(false);
+        error: (error: unknown) => {
+          if (requestId === this.organizationDetailsRequestId) {
+            this.organizationDetailsError.set(getApiErrorMessage(error));
+          }
         },
       });
   }

@@ -1,0 +1,44 @@
+<section class="feature-page platform-audit-page" aria-labelledby="audit-title">
+  <header class="audit-header">
+    <div>
+      <p class="eyebrow">PLATFORM</p>
+      <h1 id="audit-title">Platform audit log</h1>
+      <p class="page-description">Review platform-level organization events.</p>
+    </div>
+    <button class="refresh-button" type="button" [disabled]="loading()" (click)="load()">Refresh</button>
+  </header>
+
+  @if (loading()) {
+    <p class="state-message" aria-live="polite">Loading platform audit events...</p>
+  } @else if (error(); as message) {
+    <div class="state-message state-error" role="alert">
+      <span>{{ message }}</span>
+      <button class="refresh-button" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (auditLogs().length === 0) {
+    <p class="empty-state">No platform audit events have been recorded.</p>
+  } @else {
+    <div class="audit-event-list" aria-label="Platform audit events">
+      @for (log of auditLogs(); track log.id) {
+        <article class="audit-event">
+          <div>
+            <h2>{{ log.action.replaceAll('_', ' ').toLowerCase() }}</h2>
+            <p>
+              {{ log.entity_type.replaceAll('_', ' ').toLowerCase() }} ·
+              @if (log.entity_type === 'TENANT' && organizationNames()[log.entity_id]; as tenantName) {
+                Tenant: {{ tenantName }} · ID:
+              } @else {
+                ID:
+              }
+              {{ log.entity_id }}
+            </p>
+            @if (log.actor_user_id) {
+              <small>Actor ID: {{ log.actor_user_id }}</small>
+            }
+          </div>
+          <time [attr.datetime]="log.created_at">{{ log.created_at | date: 'medium' }}</time>
+        </article>
+      }
+    </div>
+  }
+</section>
