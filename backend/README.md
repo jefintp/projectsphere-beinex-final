@@ -143,6 +143,11 @@ returns `503` with a generic unavailable status and does not expose database err
 
 ## Authentication flow
 
+On API startup, ProjectSphere creates an initial platform Super Admin only if no platform Super Admin exists. Local defaults
+are `superadmin@projectsphere.local` / `ChangeMe123!`; override `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, and
+`SUPER_ADMIN_PASSWORD` for non-local use. The bootstrap password is an application login password, not a PostgreSQL role
+password. It is hashed before persistence and should be changed outside local assessment.
+
 1. `POST /api/v1/auth/register` creates a tenant, the initial Organization Admin, and tenant roles in one transaction.
    Passwords are bcrypt-hashed. Registration does not accept a role or tenant ID.
 2. `POST /api/v1/auth/login` verifies email/password and active account/membership state. The API issues a signed,

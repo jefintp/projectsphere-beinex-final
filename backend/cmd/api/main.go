@@ -26,6 +26,7 @@ import (
 	"projectsphere/backend/internal/auth/routes"
 	"projectsphere/backend/internal/auth/service"
 	"projectsphere/backend/internal/auth/token"
+	"projectsphere/backend/internal/bootstrap"
 	commentHandler "projectsphere/backend/internal/comments/handler"
 	commentRepository "projectsphere/backend/internal/comments/repository"
 	commentRoutes "projectsphere/backend/internal/comments/routes"
@@ -94,6 +95,17 @@ func run() (runErr error) {
 	}()
 	if err := db.Verify(ctx); err != nil {
 		return fmt.Errorf("database schema is not ready; run the migration command: %w", err)
+	}
+	superAdminConfig, err := bootstrap.LoadSuperAdminConfig()
+	if err != nil {
+		return fmt.Errorf("load initial Super Admin configuration: %w", err)
+	}
+	createdSuperAdmin, err := bootstrap.EnsureSuperAdmin(ctx, db.Client, superAdminConfig)
+	if err != nil {
+		return err
+	}
+	if createdSuperAdmin {
+		slog.Info("created initial ProjectSphere Super Admin", "email", superAdminConfig.Email)
 	}
 
 	tokenManager, err := token.NewManager(authConfig.JWTSecret, authConfig.JWTIssuer, authConfig.JWTTTL)

@@ -133,8 +133,18 @@ Application variables include:
 | `ATTACHMENT_STORAGE_DIR`, `ATTACHMENT_MAX_BYTES`, `ATTACHMENT_ALLOWED_CONTENT_TYPES` | Attachment storage/validation |
 | `CORS_ALLOWED_ORIGINS` | Allowed browser origins |
 | `PROJECTSPHERE_TEST_DATABASE_URL` | PostgreSQL integration-test DSN |
+| `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | Initial platform Super Admin bootstrap |
 
 Compose variables are documented in [compose.env.example](compose.env.example).
+
+On API startup, ProjectSphere creates an initial Super Admin if no platform Super Admin exists. Local/Compose defaults
+are:
+
+- Email: `superadmin@projectsphere.local`
+- Password: `ChangeMe123!`
+
+Change these values outside local assessment and keep `SUPER_ADMIN_PASSWORD` out of source control and logs. This
+application password is separate from PostgreSQL role/database passwords.
 
 ## Migrations
 
