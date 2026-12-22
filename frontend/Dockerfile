@@ -6,7 +6,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm install -g npm@11.6.0 \
-    && npm ci
+    && npm ci --include=optional
 
 COPY . .
 RUN npm run build -- --configuration production
