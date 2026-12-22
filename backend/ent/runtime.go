@@ -512,6 +512,24 @@ func init() {
 			return nil
 		}
 	}()
+	// tenantDescContactName is the schema descriptor for contact_name field.
+	tenantDescContactName := tenantFields[2].Descriptor()
+	// tenant.DefaultContactName holds the default value on creation for the contact_name field.
+	tenant.DefaultContactName = tenantDescContactName.Default.(string)
+	// tenant.ContactNameValidator is a validator for the "contact_name" field. It is called by the builders before save.
+	tenant.ContactNameValidator = tenantDescContactName.Validators[0].(func(string) error)
+	// tenantDescContactEmail is the schema descriptor for contact_email field.
+	tenantDescContactEmail := tenantFields[3].Descriptor()
+	// tenant.DefaultContactEmail holds the default value on creation for the contact_email field.
+	tenant.DefaultContactEmail = tenantDescContactEmail.Default.(string)
+	// tenant.ContactEmailValidator is a validator for the "contact_email" field. It is called by the builders before save.
+	tenant.ContactEmailValidator = tenantDescContactEmail.Validators[0].(func(string) error)
+	// tenantDescContactPhone is the schema descriptor for contact_phone field.
+	tenantDescContactPhone := tenantFields[4].Descriptor()
+	// tenant.DefaultContactPhone holds the default value on creation for the contact_phone field.
+	tenant.DefaultContactPhone = tenantDescContactPhone.Default.(string)
+	// tenant.ContactPhoneValidator is a validator for the "contact_phone" field. It is called by the builders before save.
+	tenant.ContactPhoneValidator = tenantDescContactPhone.Validators[0].(func(string) error)
 	// tenantDescID is the schema descriptor for id field.
 	tenantDescID := tenantMixinFields0[0].Descriptor()
 	// tenant.DefaultID holds the default value on creation for the id field.

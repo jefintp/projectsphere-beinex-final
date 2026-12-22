@@ -245,6 +245,7 @@ func projectListQuery(c *gin.Context) (dto.ProjectListQuery, error) {
 	return dto.ProjectListQuery{
 		Search:    c.Query("q"),
 		Status:    c.Query("status"),
+		Priority:  c.Query("priority"),
 		SortBy:    c.DefaultQuery("sort_by", "updated_at"),
 		SortOrder: c.DefaultQuery("sort_order", "desc"),
 		Page:      page,

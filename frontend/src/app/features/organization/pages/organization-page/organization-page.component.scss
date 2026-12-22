@@ -7,6 +7,88 @@
   gap: var(--space-5);
 }
 
+.page-description {
+  color: var(--color-muted);
+  margin: var(--space-2) 0 0;
+}
+
+.profile-panel,
+.audit-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  display: grid;
+  gap: var(--space-4);
+  padding: clamp(var(--space-4), 3vw, var(--space-6));
+}
+
+.profile-panel form {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.profile-panel label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.profile-panel label > span {
+  color: var(--color-ink);
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+input {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font: inherit;
+  min-height: 2.6rem;
+  padding: var(--space-2) var(--space-3);
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+small {
+  color: var(--color-error);
+  font-size: 0.78rem;
+}
+
+.form-actions {
+  align-items: center;
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+.primary-button {
+  background: var(--color-brand);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-on-brand);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  min-height: 2.6rem;
+  padding: var(--space-2) var(--space-4);
+}
+
+.primary-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: var(--color-brand-hover);
+}
+
 .eyebrow,
 h1,
 h2 {
@@ -37,6 +119,11 @@ h2 {
   color: var(--color-error);
 }
 
+.notice-success {
+  background: var(--color-success-surface);
+  color: var(--color-success);
+}
+
 .empty-state {
   background: var(--color-surface-hover);
   color: var(--color-muted);
@@ -60,4 +147,10 @@ h2 {
 .audit-list time {
   color: var(--color-muted);
   font-size: 0.82rem;
+}
+
+@media (max-width: 640px) {
+  .profile-panel form {
+    grid-template-columns: 1fr;
+  }
 }

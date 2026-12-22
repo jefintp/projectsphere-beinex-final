@@ -3,8 +3,8 @@ info:
   title: ProjectSphere Backend API
   version: 1.0.0
   description: |
-    REST API for organization registration, authentication, organization user management, dashboards, projects, tasks,
-    task notifications, and secure task attachments.
+    REST API for organization registration and administration, authentication, role-specific dashboards, projects,
+    tasks, audit logs, notifications, and secure task attachments.
     Tenant context is derived from the authenticated identity. Client-supplied tenant identifiers are not an
     authorization source.
 servers:
@@ -13,6 +13,8 @@ tags:
   - name: Health
   - name: Authentication
   - name: Organization
+  - name: Platform administration
+  - name: Audit logs
   - name: Dashboard
   - name: Projects
   - name: Tasks
@@ -130,6 +132,28 @@ paths:
           description: Session revoked.
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/v1/auth/password:
+    patch:
+      tags: [Authentication]
+      summary: Change the authenticated user's password
+      description: Requires the current password and a different new password. Other active sessions are revoked.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Password changed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/dashboard:
     get:
       tags: [Dashboard]
@@ -173,7 +197,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
     patch:
       tags: [Organization]
-      summary: Update the organization name
+      summary: Update the organization name and contact details
       description: Organization Admin only. Organization ID is taken from the authenticated identity.
       security:
         - BearerAuth: []
@@ -330,6 +354,171 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/organization/users/{userID}/activate:
+    post:
+      tags: [Organization]
+      summary: Activate a user's organization membership
+      description: Organization Admin only.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Membership activated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/admin/organizations:
+    get:
+      tags: [Platform administration]
+      summary: List platform organizations
+      description: Super Admin only. Does not expose tenant business records.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Platform organization list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformOrganizationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Platform administration]
+      summary: Register an organization and its initial administrator
+      description: Super Admin only. Organization, first admin, memberships, and roles are created transactionally.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformCreateOrganizationRequest'
+      responses:
+        '201':
+          description: Organization created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/admin/organizations/{tenantID}:
+    get:
+      tags: [Platform administration]
+      summary: Get platform organization details
+      description: Super Admin only. Returns organization metadata, not tenant business records.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TenantID'
+      responses:
+        '200':
+          description: Organization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/admin/organizations/{tenantID}/status:
+    patch:
+      tags: [Platform administration]
+      summary: Activate or deactivate an organization
+      description: Super Admin only.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TenantID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationStatusRequest'
+      responses:
+        '200':
+          description: Organization status updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/audit-logs:
+    get:
+      tags: [Audit logs]
+      summary: List the authenticated tenant's audit logs
+      description: Organization Admin only. Tenant scope is derived from the authenticated membership.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paginated tenant audit logs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [Audit logs]
+      summary: List platform audit logs
+      description: Super Admin only.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paginated platform audit logs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/projects:
     get:
       tags: [Projects]
@@ -344,11 +533,16 @@ paths:
           schema:
             type: string
             enum: [PLANNED, ACTIVE, ON_HOLD, COMPLETED, ARCHIVED]
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [LOW, MEDIUM, HIGH, URGENT]
         - name: sort_by
           in: query
           schema:
             type: string
-            enum: [name, created_at, updated_at, start_date]
+            enum: [name, created_at, updated_at, start_date, priority]
             default: updated_at
         - $ref: '#/components/parameters/SortOrder'
         - $ref: '#/components/parameters/Page'
@@ -1041,6 +1235,13 @@ components:
       schema:
         type: string
         format: uuid
+    TenantID:
+      name: tenantID
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     TaskID:
       name: taskID
       in: path
@@ -1156,7 +1357,8 @@ components:
           enum: [ORGANIZATION_ADMIN]
         organization_admin:
           type: object
-          required: [total_users, total_projects, total_tasks, completed_tasks, pending_tasks, recent_activity]
+          required:
+            [total_users, total_projects, total_tasks, completed_tasks, in_progress_tasks, pending_tasks, overdue_tasks, recent_activity]
           properties:
             total_users:
               type: integer
@@ -1166,7 +1368,11 @@ components:
               type: integer
             completed_tasks:
               type: integer
+            in_progress_tasks:
+              type: integer
             pending_tasks:
+              type: integer
+            overdue_tasks:
               type: integer
             recent_activity:
               type: array
@@ -1267,6 +1473,16 @@ components:
         organization_name:
           type: string
           maxLength: 200
+        contact_name:
+          type: string
+          maxLength: 200
+        contact_email:
+          type: string
+          format: email
+          maxLength: 320
+        contact_phone:
+          type: string
+          maxLength: 40
         admin_name:
           type: string
           maxLength: 200
@@ -1286,6 +1502,18 @@ components:
           format: email
         password:
           type: string
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+          maxLength: 72
+        new_password:
+          type: string
+          minLength: 12
+          maxLength: 72
     Profile:
       type: object
       required: [id, name, email, role]
@@ -1328,7 +1556,8 @@ components:
           $ref: '#/components/schemas/Profile'
     Organization:
       type: object
-      required: [id, slug, name, status, created_at, updated_at]
+      required:
+        [id, slug, name, contact_name, contact_email, contact_phone, status, created_at, updated_at]
       properties:
         id:
           type: string
@@ -1336,6 +1565,13 @@ components:
         slug:
           type: string
         name:
+          type: string
+        contact_name:
+          type: string
+        contact_email:
+          type: string
+          format: email
+        contact_phone:
           type: string
         status:
           type: string
@@ -1359,6 +1595,98 @@ components:
         name:
           type: string
           maxLength: 200
+        contact_name:
+          type: string
+          maxLength: 200
+        contact_email:
+          type: string
+          format: email
+          maxLength: 320
+        contact_phone:
+          type: string
+          maxLength: 40
+    PlatformCreateOrganizationRequest:
+      type: object
+      required: [name, admin_name, admin_email, admin_password]
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        contact_name:
+          type: string
+          maxLength: 200
+        contact_email:
+          type: string
+          format: email
+          maxLength: 320
+        contact_phone:
+          type: string
+          maxLength: 40
+        admin_name:
+          type: string
+          maxLength: 200
+        admin_email:
+          type: string
+          format: email
+        admin_password:
+          type: string
+          minLength: 12
+          maxLength: 72
+    OrganizationStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+    PlatformOrganizationListResponse:
+      type: object
+      required: [organizations]
+      properties:
+        organizations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Organization'
+    AuditLog:
+      type: object
+      required: [id, action, entity_type, entity_id, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        actor_user_id:
+          type: string
+          format: uuid
+        actor_membership_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    AuditLogListResponse:
+      type: object
+      required: [logs, page, page_size, total]
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
     CreateUserRequest:
       type: object
       required: [name, email, password, role_code]
@@ -1450,7 +1778,7 @@ components:
           format: email
     Project:
       type: object
-      required: [id, tenant_id, name, description, status, created_at, updated_at]
+      required: [id, tenant_id, name, description, status, priority, created_at, updated_at]
       properties:
         id:
           type: string
@@ -1465,6 +1793,9 @@ components:
         status:
           type: string
           enum: [PLANNED, ACTIVE, ON_HOLD, COMPLETED, ARCHIVED]
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, URGENT]
         start_date:
           type: string
           format: date
@@ -1497,6 +1828,10 @@ components:
           type: string
           enum: [PLANNED, ACTIVE, ON_HOLD, COMPLETED, ARCHIVED]
           default: PLANNED
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, URGENT]
+          default: MEDIUM
         start_date:
           type: string
           format: date
@@ -1505,7 +1840,7 @@ components:
           format: date
     UpdateProjectRequest:
       type: object
-      required: [name, description, status]
+      required: [name, description, status, priority]
       properties:
         name:
           type: string
@@ -1516,6 +1851,9 @@ components:
         status:
           type: string
           enum: [PLANNED, ACTIVE, ON_HOLD, COMPLETED, ARCHIVED]
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, URGENT]
         start_date:
           type: string
           format: date

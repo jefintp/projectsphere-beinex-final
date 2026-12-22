@@ -28,6 +28,7 @@ $font-family-sans:
 
 :root {
   color-scheme: light;
+  font-size: 90%;
   font-family: #{$font-family-sans};
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -54,6 +55,8 @@ $font-family-sans:
   --color-information-surface: #{$information-surface};
   --color-focus-ring: rgba(74, 95, 224, 0.45);
   --color-focus-soft: rgba(74, 95, 224, 0.14);
+  --gradient-canvas: linear-gradient(135deg, var(--color-brand-soft), var(--color-information-surface));
+  --gradient-brand: linear-gradient(120deg, var(--color-brand-strong), var(--color-brand));
   --shadow-panel: 0 1.5rem 4rem rgba(30, 43, 82, 0.08);
 
   --space-1: 0.25rem;

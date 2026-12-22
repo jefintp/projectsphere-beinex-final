@@ -1,50 +1,52 @@
 # Test cases and execution results
 
-## Executed locally
+## Latest local checks
 
 | Area | Command/check | Result |
 |---|---|---|
-| Frontend unit tests | `npm test -- --watch=false` | Passed: 16 files, 38 tests |
+| Backend | `go test -count=1 ./...` from `backend/` | Passed |
+| Backend static analysis | `go vet ./...` from `backend/` | Passed |
+| PostgreSQL integration | `go test -count=1 -v ./internal/integration` | Skipped: `PROJECTSPHERE_TEST_DATABASE_URL` is not configured |
+| Frontend unit tests | `npm test -- --watch=false` from `frontend/` | Passed: 17 files, 41 tests |
 | Frontend lint | `npm run lint` | Passed |
-| Frontend build | `npm run build` | Passed |
-| Frontend format | `npm run format:check` | Passed |
-| Backend tests | `go test -count=1 ./...` | Passed |
-| Backend vet | `go vet ./...` | Passed |
-| PostgreSQL workflow | `go test -count=1 -v ./internal/integration` with disposable migrated DB | Passed |
-| PostgreSQL authorization/isolation | authorization and project repository integration packages | Passed |
-| Playwright | Live complete workflow and cross-tenant workflow | Passed in earlier verified run |
-| Docker Compose | clean `down -v`, build/up, health/frontend/migration checks | Passed |
-| GitHub Actions | run `50978182973` | Success |
+| Frontend formatting | `npm run format:check` | Passed |
+| Frontend build | `npm run build` | Passed; existing Users-page SCSS budget warning remains (383 bytes over 4 KB) |
+| Patch whitespace | `git diff --check` | Passed |
+| Playwright discovery | `npx playwright test --list` | Passed: 2 E2E tests discovered |
+| Playwright E2E | Not run locally | Requires PostgreSQL and a running backend; CI is configured to run it |
+| Docker Compose | Not rerun with these changes | Verify in the target environment |
+| GitHub Actions | Not run with these changes | Check the latest workflow run |
 
-Backend integration results depend on `PROJECTSPHERE_TEST_DATABASE_URL` and a migrated disposable database. With the
-variable unset, integration tests skip rather than execute.
+PostgreSQL-backed integration tests require a **disposable, migrated** database and the
+`PROJECTSPHERE_TEST_DATABASE_URL` environment variable. The CI workflow now starts PostgreSQL, applies migrations, and
+runs backend integration tests. A separate CI job starts the API and runs the Playwright workflow against the database.
+Those workflow jobs still need a successful GitHub Actions run to confirm in that environment.
 
-## Critical test cases
+## Important regression cases
 
 | ID | Area | Case | Expected |
 |---|---|---|---|
-| SEC-1 | Authentication | Missing/invalid/expired JWT | `401` |
-| SEC-2 | RBAC | Tenant role attempts forbidden operation | `403` |
-| SEC-3 | Tenant isolation | Organization A reads Organization B project/task | Safe `404`/not authorized |
-| SEC-4 | Tenant isolation | Browser supplies tenant override | Request cannot select scope |
-| ORG-1 | Organization users | Create duplicate email | Conflict |
-| ORG-2 | Organization users | Assign Super Admin through tenant management | Rejected |
-| PROJ-1 | Projects | Create/list/update/archive | Authorized tenant project operations succeed |
-| PROJ-2 | Membership | Add duplicate/cross-tenant member | Conflict/not found |
-| TASK-1 | Tasks | Create/assign/filter/status update | Authorized workflow succeeds |
-| TASK-2 | Task status | Team Member uses permitted transition | Succeeds only within permitted transitions |
-| COM-1 | Comments | Authorized/unauthorized task comment | Authorized succeeds; inaccessible task is rejected |
-| ATT-1 | Attachments | Upload/download | Tenant/task authorized only; size/type validated |
-| NOT-1 | Notifications | List/mark/read-all | Only recipient's tenant notifications are accessible |
-| AUD-1 | Audit | Tenant user reads tenant logs | Only Organization Admin tenant scope |
-| ADM-1 | Platform | Tenant role calls admin organization API | Forbidden |
+| SEC-1 | Authentication | Missing, invalid, expired, or revoked JWT | `401` |
+| SEC-2 | RBAC | Super Admin or Team Member attempts tenant project/task management | Denied |
+| SEC-3 | Tenant isolation | Organization A reads or mutates Organization B project/task | Safely inaccessible |
+| SEC-4 | Tenant context | Request supplies a tenant override | It cannot select authorization scope |
+| ORG-1 | Organization users | Duplicate email or assigning Super Admin as a tenant role | Conflict or rejected |
+| PROJ-1 | Projects | Create, update, list/filter/sort priority, archive | Authorized tenant operation succeeds |
+| PROJ-2 | Membership | Add duplicate or cross-tenant user | Conflict or not found |
+| TASK-1 | Tasks | Create, assign, filter, and transition status | Authorized workflow succeeds |
+| TASK-2 | Task status | Team Member uses a disallowed transition | Rejected |
+| DASH-1 | Dashboard | Admin changes a task to in-progress; task is overdue | Counts reflect database records |
+| COM-1 | Comments | User comments on a task outside permitted scope | Rejected |
+| ATT-1 | Attachments | Upload/download with invalid type, size, or resource scope | Rejected |
+| AUD-1 | Audit | Project/task/comment mutations | Tenant audit log records actor/action/entity |
+| ADM-1 | Platform | Tenant role calls platform organization API | Forbidden |
 
-## Known limitations
+The database workflow and audit assertions are present in PostgreSQL integration tests; they were not executed locally
+because no disposable database URL was available.
 
-- PostgreSQL integration tests are skipped unless `PROJECTSPHERE_TEST_DATABASE_URL` is set.
-- Playwright live E2E is not guaranteed to run in CI unless services/database and Playwright configuration are provisioned.
-- Audit/platform routes may not be fully represented in the checked-in OpenAPI specification.
-- Organization frontend page currently includes audit-log viewing rather than the complete organization profile management
-  screen depending on prior implementation state.
-- A formal independent penetration/security audit and browser-console sweep have not been documented as completed.
-- Docker Compose was verified locally; GitHub Actions Docker jobs build images but do not run the full Compose stack.
+## Remaining verification
+
+- Run the new PostgreSQL and Playwright jobs in GitHub Actions.
+- Re-run Docker Compose checks against the final code.
+- Record final screenshots/demo after a verified live run.
+- Obtain an independent security review before production deployment.

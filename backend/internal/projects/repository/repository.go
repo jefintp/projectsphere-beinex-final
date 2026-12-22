@@ -52,6 +52,7 @@ type EligibleMemberRecord struct {
 type ProjectFilters struct {
 	Search    string
 	Status    string
+	Priority  string
 	SortBy    string
 	SortOrder string
 	Offset    int
@@ -75,6 +76,7 @@ func (r *Repository) CreateProject(
 	name string,
 	description string,
 	status string,
+	priority string,
 	startDate *time.Time,
 	endDate *time.Time,
 ) (result *ProjectRecord, err error) {
@@ -113,12 +115,16 @@ func (r *Repository) CreateProject(
 	if status == "" {
 		status = dto.StatusPlanned
 	}
+	if priority == "" {
+		priority = dto.PriorityMedium
+	}
 	builder := tx.Project.Create().
 		SetTenant(activeTenant).
 		SetCreatedBy(creator).
 		SetName(name).
 		SetDescription(description).
-		SetStatus(projectmodel.Status(status))
+		SetStatus(projectmodel.Status(status)).
+		SetPriority(projectmodel.Priority(priority))
 	if startDate != nil {
 		builder.SetStartDate(*startDate)
 	}
@@ -209,6 +215,7 @@ func (r *Repository) UpdateProject(
 	name string,
 	description string,
 	status string,
+	priority string,
 	startDate *time.Time,
 	endDate *time.Time,
 ) (*ProjectRecord, error) {
@@ -219,7 +226,8 @@ func (r *Repository) UpdateProject(
 		Where(projectmodel.IDEQ(projectID), projectmodel.TenantIDEQ(tenantID)).
 		SetName(name).
 		SetDescription(description).
-		SetStatus(projectmodel.Status(status))
+		SetStatus(projectmodel.Status(status)).
+		SetPriority(projectmodel.Priority(priority))
 	if startDate == nil {
 		builder.ClearStartDate()
 	} else {
@@ -246,11 +254,18 @@ func (r *Repository) UpdateProject(
 	return r.GetProject(ctx, tenantID, projectID)
 }
 
-func (r *Repository) ArchiveProject(ctx context.Context, tenantID, projectID uuid.UUID) error {
-	if err := r.requireActiveTenant(ctx, tenantID); err != nil {
+func (r *Repository) ArchiveProject(ctx context.Context, tenantID, projectID uuid.UUID) (err error) {
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return fmt.Errorf("begin project archive: %w", err)
+	}
+	committed := false
+	defer rollbackUnlessCommitted(tx, &committed, &err, "project archive")()
+
+	if err := requireActiveTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	updated, err := r.client.Project.Update().
+	updated, err := tx.Project.Update().
 		Where(projectmodel.IDEQ(projectID), projectmodel.TenantIDEQ(tenantID)).
 		SetStatus(projectmodel.StatusARCHIVED).
 		Save(ctx)
@@ -260,6 +275,18 @@ func (r *Repository) ArchiveProject(ctx context.Context, tenantID, projectID uui
 	if updated != 1 {
 		return auth.ErrNotFound
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "project_archived",
+			auditlogmodel.EntityTypePROJECT, projectID,
+		); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit project archive: %w", err)
+	}
+	committed = true
 	return nil
 }
 
@@ -491,6 +518,14 @@ func (r *Repository) AddMember(
 	); err != nil {
 		return nil, err
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "project_member_added",
+			auditlogmodel.EntityTypePROJECT_MEMBER, projectMember.ID,
+		); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit project member addition: %w", err)
 	}
@@ -536,6 +571,14 @@ func (r *Repository) RemoveMember(
 		Save(ctx); err != nil {
 		return writeError(err)
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "project_member_removed",
+			auditlogmodel.EntityTypePROJECT_MEMBER, member.ID,
+		); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit project member removal: %w", err)
 	}
@@ -558,6 +601,9 @@ func (r *Repository) projectQuery(
 	if filters.Status != "" {
 		predicates = append(predicates, projectmodel.StatusEQ(projectmodel.Status(filters.Status)))
 	}
+	if filters.Priority != "" {
+		predicates = append(predicates, projectmodel.PriorityEQ(projectmodel.Priority(filters.Priority)))
+	}
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		predicates = append(predicates, projectmodel.Or(
 			projectmodel.NameContainsFold(search),
@@ -577,6 +623,8 @@ func projectOrder(sortBy, sortOrder string) projectmodel.OrderOption {
 		field = projectmodel.FieldCreatedAt
 	case "start_date":
 		field = projectmodel.FieldStartDate
+	case "priority":
+		field = projectmodel.FieldPriority
 	default:
 		field = projectmodel.FieldUpdatedAt
 	}

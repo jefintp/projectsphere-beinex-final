@@ -23,6 +23,9 @@ import (
 
 type registrationRepository struct {
 	email        string
+	contactName  string
+	contactEmail string
+	contactPhone string
 	passwordHash string
 	registerErr  error
 	account      *repository.Account
@@ -31,17 +34,29 @@ type registrationRepository struct {
 	sessionUser  uuid.UUID
 	sessionUntil time.Time
 	sessionErr   error
+	currentHash  string
+	passwordUser dto.Principal
+	oldHash      string
+	newHash      string
+	changeAt     time.Time
+	changeErr    error
 }
 
 func (r *registrationRepository) Register(
 	_ context.Context,
 	_ string,
 	_ string,
+	contactName string,
+	contactEmail string,
+	contactPhone string,
 	_ string,
 	email string,
 	passwordHash string,
 ) (repository.Registration, error) {
 	r.email = email
+	r.contactName = contactName
+	r.contactEmail = contactEmail
+	r.contactPhone = contactPhone
 	r.passwordHash = passwordHash
 	if r.registerErr != nil {
 		return repository.Registration{}, r.registerErr
@@ -72,6 +87,24 @@ func (r *registrationRepository) CreateSession(
 	return r.sessionErr
 }
 
+func (r *registrationRepository) PasswordHash(context.Context, uuid.UUID) (string, error) {
+	return r.currentHash, nil
+}
+
+func (r *registrationRepository) ChangePassword(
+	_ context.Context,
+	principal dto.Principal,
+	currentHash string,
+	newHash string,
+	at time.Time,
+) error {
+	r.passwordUser = principal
+	r.oldHash = currentHash
+	r.newHash = newHash
+	r.changeAt = at
+	return r.changeErr
+}
+
 func (*registrationRepository) ResolveSession(context.Context, dto.TokenClaims) (dto.Principal, error) {
 	return dto.Principal{}, nil
 }
@@ -90,6 +123,9 @@ func TestRegisterNormalizesEmailAndStoresOnlyPasswordHash(t *testing.T) {
 
 	profile, err := authService.Register(context.Background(), dto.RegisterRequest{
 		OrganizationName: "Example Org",
+		ContactName:      "Taylor Admin",
+		ContactEmail:     " ADMIN@EXAMPLE.COM ",
+		ContactPhone:     "555-0101",
 		AdminName:        "Admin User",
 		Email:            " Admin@Example.com ",
 		Password:         "long-enough-password",
@@ -99,6 +135,10 @@ func TestRegisterNormalizesEmailAndStoresOnlyPasswordHash(t *testing.T) {
 	}
 	if repository.email != "admin@example.com" {
 		t.Fatalf("email stored = %q, want normalized email", repository.email)
+	}
+	if repository.contactName != "Taylor Admin" || repository.contactEmail != "admin@example.com" ||
+		repository.contactPhone != "555-0101" {
+		t.Fatalf("organization contact details were not normalized: %+v", repository)
 	}
 	if repository.passwordHash == "long-enough-password" {
 		t.Fatal("Register() passed the plaintext password to the repository")
@@ -234,6 +274,74 @@ func TestLoginRejectsInvalidCredentialsAndRepositoryFailures(t *testing.T) {
 	if !errors.As(err, &publicError) || publicError.Status != 500 ||
 		publicError.Message != auth.ErrInternal.Message {
 		t.Fatalf("Login() repository failure = %v, want generic internal error", err)
+	}
+}
+
+func TestChangePasswordVerifiesAndStoresOnlyNewPasswordHash(t *testing.T) {
+	currentPassword := "current-password-123"
+	newPassword := "new-password-1234"
+	currentHash, err := bcrypt.GenerateFromPassword([]byte(currentPassword), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := &registrationRepository{currentHash: string(currentHash)}
+	manager, err := token.NewManager([]byte("0123456789abcdef0123456789abcdef"), "projectsphere-test", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authService := New(repo, manager)
+	principal := dto.Principal{UserID: uuid.New(), SessionID: uuid.New()}
+
+	err = authService.ChangePassword(context.Background(), principal, dto.ChangePasswordRequest{
+		CurrentPassword: currentPassword,
+		NewPassword:     newPassword,
+	})
+	if err != nil {
+		t.Fatalf("ChangePassword() error = %v", err)
+	}
+	if repo.passwordUser.UserID != principal.UserID || repo.passwordUser.SessionID != principal.SessionID {
+		t.Fatalf("ChangePassword() principal = %+v, want caller identity", repo.passwordUser)
+	}
+	if repo.newHash == "" || repo.newHash == newPassword {
+		t.Fatal("ChangePassword() did not pass a password hash to the repository")
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(repo.newHash), []byte(newPassword)); err != nil {
+		t.Fatalf("stored hash does not verify the new password: %v", err)
+	}
+	if repo.oldHash != string(currentHash) || repo.changeAt.IsZero() {
+		t.Fatal("ChangePassword() did not pass the verified current hash and timestamp")
+	}
+}
+
+func TestChangePasswordRejectsWrongCurrentPasswordAndInvalidRequest(t *testing.T) {
+	currentHash, err := bcrypt.GenerateFromPassword([]byte("current-password-123"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := &registrationRepository{currentHash: string(currentHash)}
+	manager, err := token.NewManager([]byte("0123456789abcdef0123456789abcdef"), "projectsphere-test", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authService := New(repo, manager)
+
+	err = authService.ChangePassword(context.Background(), dto.Principal{UserID: uuid.New()}, dto.ChangePasswordRequest{
+		CurrentPassword: "wrong-current-password",
+		NewPassword:     "new-password-1234",
+	})
+	if err != auth.ErrCurrentPassword {
+		t.Fatalf("ChangePassword() wrong current password error = %v, want current-password error", err)
+	}
+	if repo.newHash != "" {
+		t.Fatal("ChangePassword() changed password after incorrect current password")
+	}
+
+	err = authService.ChangePassword(context.Background(), dto.Principal{UserID: uuid.New()}, dto.ChangePasswordRequest{
+		CurrentPassword: "current-password-123",
+		NewPassword:     "short",
+	})
+	if err != auth.ErrInvalidRequest {
+		t.Fatalf("ChangePassword() invalid request error = %v, want invalid request", err)
 	}
 }
 

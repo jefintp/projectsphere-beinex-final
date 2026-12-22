@@ -30,6 +30,8 @@ const (
 	FieldCreatedByMembershipID = "created_by_membership_id"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
+	// FieldPriority holds the string denoting the priority field in the database.
+	FieldPriority = "priority"
 	// FieldStartDate holds the string denoting the start_date field in the database.
 	FieldStartDate = "start_date"
 	// FieldEndDate holds the string denoting the end_date field in the database.
@@ -93,6 +95,7 @@ var Columns = []string{
 	FieldDescription,
 	FieldCreatedByMembershipID,
 	FieldStatus,
+	FieldPriority,
 	FieldStartDate,
 	FieldEndDate,
 }
@@ -149,6 +152,34 @@ func StatusValidator(s Status) error {
 	}
 }
 
+// Priority defines the type for the "priority" enum field.
+type Priority string
+
+// PriorityMEDIUM is the default value of the Priority enum.
+const DefaultPriority = PriorityMEDIUM
+
+// Priority values.
+const (
+	PriorityLOW    Priority = "LOW"
+	PriorityMEDIUM Priority = "MEDIUM"
+	PriorityHIGH   Priority = "HIGH"
+	PriorityURGENT Priority = "URGENT"
+)
+
+func (pr Priority) String() string {
+	return string(pr)
+}
+
+// PriorityValidator is a validator for the "priority" field enum values. It is called by the builders before save.
+func PriorityValidator(pr Priority) error {
+	switch pr {
+	case PriorityLOW, PriorityMEDIUM, PriorityHIGH, PriorityURGENT:
+		return nil
+	default:
+		return fmt.Errorf("project: invalid enum value for priority field: %q", pr)
+	}
+}
+
 // OrderOption defines the ordering options for the Project queries.
 type OrderOption func(*sql.Selector)
 
@@ -190,6 +221,11 @@ func ByCreatedByMembershipID(opts ...sql.OrderTermOption) OrderOption {
 // ByStatus orders the results by the status field.
 func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStatus, opts...).ToFunc()
+}
+
+// ByPriority orders the results by the priority field.
+func ByPriority(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPriority, opts...).ToFunc()
 }
 
 // ByStartDate orders the results by the start_date field.

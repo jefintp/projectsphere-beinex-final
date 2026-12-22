@@ -1,10 +1,81 @@
 <section class="feature-page admin-page" aria-labelledby="admin-title">
-  <p class="eyebrow">PLATFORM</p>
-  <h1 id="admin-title">Platform administration</h1>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">PLATFORM</p>
+      <h1 id="admin-title">Platform administration</h1>
+      <p class="page-description">Register organizations and manage their platform status.</p>
+    </div>
+    @if (!createFormOpen()) {
+      <button type="button" class="primary-button" (click)="openCreateForm()">Register organization</button>
+    }
+  </header>
 
   @if (error()) {
     <p class="notice notice-error" role="alert">{{ error() }}</p>
   }
+  @if (successMessage(); as message) {
+    <p class="notice notice-success" role="status">{{ message }}</p>
+  }
+  @if (createFormOpen()) {
+    <form class="organization-form" [formGroup]="createForm" (ngSubmit)="createOrganization()" novalidate>
+      <div class="form-heading">
+        <p class="eyebrow">NEW TENANT</p>
+        <h2>Organization and initial admin</h2>
+        <p>The initial Organization Admin can change this password after signing in.</p>
+      </div>
+      <label>
+        <span>Organization name</span>
+        <input formControlName="name" autocomplete="organization" maxlength="200" />
+        @if (createForm.controls.name.touched && createForm.controls.name.invalid) {
+          <small>Enter an organization name of up to 200 characters.</small>
+        }
+      </label>
+      <label>
+        <span>Contact person</span>
+        <input formControlName="contact_name" autocomplete="name" maxlength="200" />
+      </label>
+      <label>
+        <span>Contact email</span>
+        <input formControlName="contact_email" type="email" autocomplete="email" maxlength="320" />
+        @if (createForm.controls.contact_email.touched && createForm.controls.contact_email.invalid) {
+          <small>Enter a valid contact email address.</small>
+        }
+      </label>
+      <label>
+        <span>Contact phone</span>
+        <input formControlName="contact_phone" type="tel" autocomplete="tel" maxlength="40" />
+      </label>
+      <label>
+        <span>Initial admin name</span>
+        <input formControlName="admin_name" autocomplete="name" maxlength="200" />
+        @if (createForm.controls.admin_name.touched && createForm.controls.admin_name.invalid) {
+          <small>Enter an administrator name of up to 200 characters.</small>
+        }
+      </label>
+      <label>
+        <span>Initial admin email</span>
+        <input formControlName="admin_email" type="email" autocomplete="email" maxlength="320" />
+        @if (createForm.controls.admin_email.touched && createForm.controls.admin_email.invalid) {
+          <small>Enter a valid administrator email.</small>
+        }
+      </label>
+      <label>
+        <span>Initial admin password</span>
+        <input formControlName="admin_password" type="password" autocomplete="new-password" maxlength="72" />
+        @if (createForm.controls.admin_password.touched && createForm.controls.admin_password.invalid) {
+          <small>Use a password between 12 and 72 characters.</small>
+        }
+      </label>
+      <p class="security-note">The password is hashed before storage. Share it with the admin securely.</p>
+      <div class="form-actions">
+        <button type="button" [disabled]="creating()" (click)="cancelCreate()">Cancel</button>
+        <button type="submit" class="primary-button" [disabled]="creating()">
+          {{ creating() ? 'Creating…' : 'Create organization' }}
+        </button>
+      </div>
+    </form>
+  }
+
   @if (loading()) {
     <p aria-live="polite">Loading organizations and audit logs...</p>
   } @else {
@@ -18,6 +89,7 @@
             <thead>
               <tr>
                 <th>Name</th>
+                <th>Contact</th>
                 <th>Slug</th>
                 <th>Status</th>
                 <th>Created</th>
@@ -28,6 +100,12 @@
               @for (organization of organizations(); track organization.id) {
                 <tr>
                   <td>{{ organization.name }}</td>
+                  <td>
+                    {{ organization.contact_name || '-' }}
+                    <small>{{
+                      organization.contact_email || organization.contact_phone || 'No contact details'
+                    }}</small>
+                  </td>
                   <td>{{ organization.slug }}</td>
                   <td>
                     <span class="status" [class.status-inactive]="organization.status === 'INACTIVE'">

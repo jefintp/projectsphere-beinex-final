@@ -141,7 +141,7 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	repository := New(client)
 	created, err := repository.CreateProject(
 		ctx, tenantA.ID, userA.ID, "Project A", "Tenant-scoped project",
-		dto.StatusActive, nil, nil,
+		dto.StatusActive, dto.PriorityHigh, nil, nil,
 	)
 	if err != nil {
 		t.Fatalf("create project A: %v", err)
@@ -150,7 +150,7 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 		t.Fatal("project creator was not recorded from the tenant membership")
 	}
 	second, err := repository.CreateProject(
-		ctx, tenantA.ID, userA.ID, "Project A2", "", dto.StatusPlanned, nil, nil,
+		ctx, tenantA.ID, userA.ID, "Project A2", "", dto.StatusPlanned, dto.PriorityMedium, nil, nil,
 	)
 	if err != nil {
 		t.Fatalf("create second organization A project: %v", err)

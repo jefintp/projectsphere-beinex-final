@@ -12,7 +12,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { ProjectsApiService } from '../../data/projects-api.service';
-import type { ProjectRequest, ProjectStatus } from '../../models/project.models';
+import type { ProjectPriority, ProjectRequest, ProjectStatus } from '../../models/project.models';
 
 const dateRangeValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const startDate = control.get('start_date')?.value as string | undefined;
@@ -45,6 +45,7 @@ export class ProjectFormPageComponent {
       name: ['', [Validators.required, Validators.maxLength(200)]],
       description: ['', [Validators.maxLength(10000)]],
       status: ['PLANNED' as ProjectStatus, [Validators.required]],
+      priority: ['MEDIUM' as ProjectPriority, [Validators.required]],
       start_date: [''],
       end_date: [''],
     },
@@ -67,6 +68,7 @@ export class ProjectFormPageComponent {
       name: form.name.trim(),
       description: form.description.trim(),
       status: form.status,
+      priority: form.priority,
       start_date: form.start_date || undefined,
       end_date: form.end_date || undefined,
     };
@@ -106,6 +108,7 @@ export class ProjectFormPageComponent {
             name: project.name,
             description: project.description,
             status: project.status,
+            priority: project.priority,
             start_date: project.start_date ?? '',
             end_date: project.end_date ?? '',
           });

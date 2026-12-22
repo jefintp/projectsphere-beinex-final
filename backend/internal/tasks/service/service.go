@@ -175,6 +175,7 @@ func (s *Service) UpdateTask(
 	if err != nil {
 		return dto.TaskResponse{}, auth.ErrInvalidRequest
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	record, err := s.repository.UpdateTask(
 		ctx,
 		tenantID,
@@ -205,6 +206,7 @@ func (s *Service) DeleteTask(
 	if err != nil {
 		return err
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	if err := s.repository.DeleteTask(ctx, tenantID, taskID); err != nil {
 		return publicOrInternal(err)
 	}

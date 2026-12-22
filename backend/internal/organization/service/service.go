@@ -18,12 +18,13 @@ import (
 
 type Repository interface {
 	GetOrganization(context.Context, uuid.UUID) (*ent.Tenant, error)
-	UpdateOrganization(context.Context, uuid.UUID, string) (*ent.Tenant, error)
+	UpdateOrganization(context.Context, uuid.UUID, string, string, string, string) (*ent.Tenant, error)
 	ListUsers(context.Context, uuid.UUID, int, int) ([]*repository.ManagedUser, int, error)
 	CreateUser(context.Context, uuid.UUID, string, string, string, string) (*repository.ManagedUser, error)
 	UpdateUser(context.Context, uuid.UUID, uuid.UUID, string, string) (*repository.ManagedUser, error)
 	ChangeUserRole(context.Context, uuid.UUID, uuid.UUID, string) (*repository.ManagedUser, error)
 	DeactivateUser(context.Context, uuid.UUID, uuid.UUID) (*repository.ManagedUser, error)
+	ActivateUser(context.Context, uuid.UUID, uuid.UUID) (*repository.ManagedUser, error)
 }
 
 type Service struct {
@@ -58,7 +59,14 @@ func (s *Service) UpdateOrganization(
 	if err != nil {
 		return dto.OrganizationResponse{}, err
 	}
-	organization, err := s.repository.UpdateOrganization(ctx, tenantID, strings.TrimSpace(request.Name))
+	organization, err := s.repository.UpdateOrganization(
+		ctx,
+		tenantID,
+		strings.TrimSpace(request.Name),
+		strings.TrimSpace(request.ContactName),
+		authdto.NormalizeEmail(request.ContactEmail),
+		strings.TrimSpace(request.ContactPhone),
+	)
 	if err != nil {
 		return dto.OrganizationResponse{}, publicOrInternal(err)
 	}
@@ -186,12 +194,32 @@ func (s *Service) DeactivateUser(
 	principal authdto.Principal,
 	userID uuid.UUID,
 ) (dto.UserResponse, error) {
+	if userID == principal.UserID {
+		return dto.UserResponse{}, auth.ErrForbidden
+	}
 	tenantID, err := organizationAdminTenant(principal)
 	if err != nil {
 		return dto.UserResponse{}, err
 	}
 	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	managedUser, err := s.repository.DeactivateUser(ctx, tenantID, userID)
+	if err != nil {
+		return dto.UserResponse{}, publicOrInternal(err)
+	}
+	return userResponse(managedUser)
+}
+
+func (s *Service) ActivateUser(
+	ctx context.Context,
+	principal authdto.Principal,
+	userID uuid.UUID,
+) (dto.UserResponse, error) {
+	tenantID, err := organizationAdminTenant(principal)
+	if err != nil {
+		return dto.UserResponse{}, err
+	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
+	managedUser, err := s.repository.ActivateUser(ctx, tenantID, userID)
 	if err != nil {
 		return dto.UserResponse{}, publicOrInternal(err)
 	}
@@ -207,12 +235,15 @@ func organizationAdminTenant(principal authdto.Principal) (uuid.UUID, error) {
 
 func organizationResponse(organization *ent.Tenant) dto.OrganizationResponse {
 	return dto.OrganizationResponse{
-		ID:        organization.ID,
-		Slug:      organization.Slug,
-		Name:      organization.Name,
-		Status:    string(organization.Status),
-		CreatedAt: organization.CreatedAt,
-		UpdatedAt: organization.UpdatedAt,
+		ID:           organization.ID,
+		Slug:         organization.Slug,
+		Name:         organization.Name,
+		ContactName:  organization.ContactName,
+		ContactEmail: organization.ContactEmail,
+		ContactPhone: organization.ContactPhone,
+		Status:       string(organization.Status),
+		CreatedAt:    organization.CreatedAt,
+		UpdatedAt:    organization.UpdatedAt,
 	}
 }
 

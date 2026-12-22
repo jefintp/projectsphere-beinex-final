@@ -9,7 +9,9 @@ export interface OrganizationAdminMetrics {
   total_projects: number;
   total_tasks: number;
   completed_tasks: number;
+  in_progress_tasks: number;
   pending_tasks: number;
+  overdue_tasks: number;
   recent_activity: DashboardActivity[];
 }
 

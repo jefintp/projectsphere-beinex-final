@@ -336,6 +336,7 @@ var (
 		{Name: "name", Type: field.TypeString, Size: 200},
 		{Name: "description", Type: field.TypeString, Nullable: true},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"PLANNED", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"}, Default: "PLANNED"},
+		{Name: "priority", Type: field.TypeEnum, Enums: []string{"LOW", "MEDIUM", "HIGH", "URGENT"}, Default: "MEDIUM"},
 		{Name: "start_date", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "date"}},
 		{Name: "end_date", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "date"}},
 		{Name: "created_by_membership_id", Type: field.TypeUUID, Nullable: true},
@@ -349,13 +350,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "projects_memberships_created_projects",
-				Columns:    []*schema.Column{ProjectsColumns[8]},
+				Columns:    []*schema.Column{ProjectsColumns[9]},
 				RefColumns: []*schema.Column{MembershipsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "projects_tenants_projects",
-				Columns:    []*schema.Column{ProjectsColumns[9]},
+				Columns:    []*schema.Column{ProjectsColumns[10]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -364,17 +365,22 @@ var (
 			{
 				Name:    "project_tenant_id_id",
 				Unique:  true,
-				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[0]},
+				Columns: []*schema.Column{ProjectsColumns[10], ProjectsColumns[0]},
 			},
 			{
 				Name:    "project_tenant_id_created_by_membership_id",
 				Unique:  false,
-				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[8]},
+				Columns: []*schema.Column{ProjectsColumns[10], ProjectsColumns[9]},
 			},
 			{
 				Name:    "project_tenant_id_status_updated_at",
 				Unique:  false,
-				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[5], ProjectsColumns[2]},
+				Columns: []*schema.Column{ProjectsColumns[10], ProjectsColumns[5], ProjectsColumns[2]},
+			},
+			{
+				Name:    "project_tenant_id_priority_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{ProjectsColumns[10], ProjectsColumns[6], ProjectsColumns[2]},
 			},
 		},
 	}
@@ -610,6 +616,9 @@ var (
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "slug", Type: field.TypeString, Size: 80},
 		{Name: "name", Type: field.TypeString, Size: 200},
+		{Name: "contact_name", Type: field.TypeString, Size: 200, Default: ""},
+		{Name: "contact_email", Type: field.TypeString, Size: 320, Default: ""},
+		{Name: "contact_phone", Type: field.TypeString, Size: 40, Default: ""},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"ACTIVE", "INACTIVE"}, Default: "ACTIVE"},
 	}
 	// TenantsTable holds the schema information for the "tenants" table.
@@ -626,7 +635,7 @@ var (
 			{
 				Name:    "tenant_status",
 				Unique:  false,
-				Columns: []*schema.Column{TenantsColumns[5]},
+				Columns: []*schema.Column{TenantsColumns[8]},
 			},
 		},
 	}

@@ -15,6 +15,29 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: projectsphere
+          POSTGRES_PASSWORD: projectsphere-test-password
+          POSTGRES_DB: projectsphere
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U projectsphere -d projectsphere"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: projectsphere
+      DB_USER: projectsphere
+      DB_PASSWORD: projectsphere-test-password
+      DB_SSLMODE: disable
+      JWT_SECRET: ci-only-secret-for-projectsphere-tests-32-bytes
+      PROJECTSPHERE_TEST_DATABASE_URL: postgres://projectsphere:projectsphere-test-password@localhost:5432/projectsphere?sslmode=disable
     defaults:
       run:
         working-directory: backend
@@ -44,6 +67,9 @@ jobs:
 
       - name: Run go vet
         run: go vet ./...
+
+      - name: Apply database migrations
+        run: go run ./cmd/migrate
 
       - name: Run backend tests
         run: go test -count=1 ./...
@@ -80,6 +106,92 @@ jobs:
 
       - name: Build Angular application
         run: npm run build
+
+  e2e:
+    name: End-to-end workflow
+    runs-on: ubuntu-latest
+    needs:
+      - backend
+      - frontend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: projectsphere
+          POSTGRES_PASSWORD: projectsphere-test-password
+          POSTGRES_DB: projectsphere
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U projectsphere -d projectsphere"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: projectsphere
+      DB_USER: projectsphere
+      DB_PASSWORD: projectsphere-test-password
+      DB_SSLMODE: disable
+      JWT_SECRET: ci-only-secret-for-projectsphere-e2e-32-bytes
+      HTTP_ADDR: 127.0.0.1:8080
+      PROJECTSPHERE_E2E_API_URL: http://127.0.0.1:8080
+      PROJECTSPHERE_E2E_FRONTEND_URL: http://127.0.0.1:4200
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.0"
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Apply database migrations
+        working-directory: backend
+        run: go run ./cmd/migrate
+
+      - name: Start backend API
+        working-directory: backend
+        run: |
+          nohup go run ./cmd/api > "$RUNNER_TEMP/projectsphere-api.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/projectsphere-api.pid"
+
+      - name: Wait for backend health
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8080/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/projectsphere-api.log"
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Use project npm version
+        run: npm install --global npm@11.6.0
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --include=optional
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run end-to-end workflows
+        working-directory: frontend
+        run: npm run test:e2e
 
   docker:
     name: Docker images

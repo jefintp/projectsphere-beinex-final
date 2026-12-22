@@ -228,11 +228,18 @@ func (r *Repository) UpdateTask(
 	description string,
 	priority string,
 	dueDate *time.Time,
-) (*TaskRecord, error) {
-	if err := r.requireActiveTenant(ctx, tenantID); err != nil {
+) (result *TaskRecord, err error) {
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin task update: %w", err)
+	}
+	committed := false
+	defer rollbackUnlessCommitted(tx, &committed, &err, "task update")()
+
+	if err := requireActiveTenant(ctx, tx, tenantID); err != nil {
 		return nil, err
 	}
-	builder := r.client.Task.Update().
+	builder := tx.Task.Update().
 		Where(
 			taskmodel.IDEQ(taskID),
 			taskmodel.TenantIDEQ(tenantID),
@@ -253,14 +260,33 @@ func (r *Repository) UpdateTask(
 	if updated != 1 {
 		return nil, auth.ErrNotFound
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "task_updated",
+			auditlogmodel.EntityTypeTASK, taskID,
+		); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit task update: %w", err)
+	}
+	committed = true
 	return r.GetTask(ctx, tenantID, taskID)
 }
 
-func (r *Repository) DeleteTask(ctx context.Context, tenantID, taskID uuid.UUID) error {
-	if err := r.requireActiveTenant(ctx, tenantID); err != nil {
+func (r *Repository) DeleteTask(ctx context.Context, tenantID, taskID uuid.UUID) (err error) {
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return fmt.Errorf("begin task deletion: %w", err)
+	}
+	committed := false
+	defer rollbackUnlessCommitted(tx, &committed, &err, "task deletion")()
+
+	if err := requireActiveTenant(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	deleted, err := r.client.Task.Delete().
+	deleted, err := tx.Task.Delete().
 		Where(
 			taskmodel.IDEQ(taskID),
 			taskmodel.TenantIDEQ(tenantID),
@@ -276,6 +302,18 @@ func (r *Repository) DeleteTask(ctx context.Context, tenantID, taskID uuid.UUID)
 	if deleted != 1 {
 		return auth.ErrNotFound
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "task_deleted",
+			auditlogmodel.EntityTypeTASK, taskID,
+		); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit task deletion: %w", err)
+	}
+	committed = true
 	return nil
 }
 

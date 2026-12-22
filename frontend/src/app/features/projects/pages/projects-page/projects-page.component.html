@@ -27,12 +27,23 @@
       </select>
     </label>
     <label>
+      <span>Priority</span>
+      <select formControlName="priority">
+        <option value="">All priorities</option>
+        <option value="LOW">Low</option>
+        <option value="MEDIUM">Medium</option>
+        <option value="HIGH">High</option>
+        <option value="URGENT">Urgent</option>
+      </select>
+    </label>
+    <label>
       <span>Sort by</span>
       <select formControlName="sort_by">
         <option value="updated_at">Recently updated</option>
         <option value="name">Name</option>
         <option value="created_at">Date created</option>
         <option value="start_date">Start date</option>
+        <option value="priority">Priority</option>
       </select>
     </label>
     <label>
@@ -71,6 +82,7 @@
           <tr>
             <th scope="col">Project</th>
             <th scope="col">Status</th>
+            <th scope="col">Priority</th>
             <th scope="col">Dates</th>
             <th scope="col">Project manager</th>
             <th scope="col"><span class="visually-hidden">Actions</span></th>
@@ -88,6 +100,7 @@
                   statusLabel(project.status)
                 }}</span>
               </td>
+              <td>{{ project.priority.toLowerCase() }}</td>
               <td>
                 <span>{{ project.start_date ? (project.start_date | date: 'mediumDate') : 'No start date' }}</span>
                 <small>{{ project.end_date ? 'Due ' + (project.end_date | date: 'mediumDate') : 'No end date' }}</small>

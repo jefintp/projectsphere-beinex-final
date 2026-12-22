@@ -21,12 +21,14 @@ type SuperAdminMetrics struct {
 }
 
 type OrganizationAdminMetrics struct {
-	TotalUsers     int        `json:"total_users"`
-	TotalProjects  int        `json:"total_projects"`
-	TotalTasks     int        `json:"total_tasks"`
-	CompletedTasks int        `json:"completed_tasks"`
-	PendingTasks   int        `json:"pending_tasks"`
-	RecentActivity []Activity `json:"recent_activity"`
+	TotalUsers      int        `json:"total_users"`
+	TotalProjects   int        `json:"total_projects"`
+	TotalTasks      int        `json:"total_tasks"`
+	CompletedTasks  int        `json:"completed_tasks"`
+	InProgressTasks int        `json:"in_progress_tasks"`
+	PendingTasks    int        `json:"pending_tasks"`
+	OverdueTasks    int        `json:"overdue_tasks"`
+	RecentActivity  []Activity `json:"recent_activity"`
 }
 
 type Activity struct {

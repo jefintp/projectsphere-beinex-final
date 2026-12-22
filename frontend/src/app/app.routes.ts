@@ -7,6 +7,13 @@ const allRoles: UserRole[] = ['SUPER_ADMIN', ...tenantRoles];
 
 export const routes: Routes = [
   {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [publicOnlyGuard],
+    loadComponent: () =>
+      import('./features/home/pages/home-page/home-page.component').then((component) => component.HomePageComponent),
+  },
+  {
     path: 'login',
     canActivate: [publicOnlyGuard],
     loadComponent: () =>
@@ -79,6 +86,15 @@ export const routes: Routes = [
         data: { roles: tenantRoles },
         loadChildren: () =>
           import('./features/notifications/notifications.routes').then((route) => route.NOTIFICATIONS_ROUTES),
+      },
+      {
+        path: 'account/password',
+        canActivate: [roleGuard],
+        data: { roles: allRoles },
+        loadComponent: () =>
+          import('./features/account/pages/change-password-page/change-password-page.component').then(
+            (component) => component.ChangePasswordPageComponent,
+          ),
       },
       {
         path: 'admin',

@@ -84,6 +84,17 @@ func (r *Repository) OrganizationAdminSummary(
 	if err != nil {
 		return dto.OrganizationAdminMetrics{}, fmt.Errorf("count pending organization tasks: %w", err)
 	}
+	inProgressTasks, err := r.countTasks(ctx, tenantID, nil, task.StatusEQ(task.StatusIN_PROGRESS))
+	if err != nil {
+		return dto.OrganizationAdminMetrics{}, fmt.Errorf("count in-progress organization tasks: %w", err)
+	}
+	overdueTasks, err := r.countTasks(ctx, tenantID, nil,
+		task.DueDateLT(utcDate(time.Now())),
+		task.StatusNEQ(task.StatusCOMPLETED),
+	)
+	if err != nil {
+		return dto.OrganizationAdminMetrics{}, fmt.Errorf("count overdue organization tasks: %w", err)
+	}
 
 	entries, err := r.client.AuditLog.Query().
 		Where(auditlog.TenantIDEQ(tenantID)).
@@ -114,12 +125,14 @@ func (r *Repository) OrganizationAdminSummary(
 	}
 
 	return dto.OrganizationAdminMetrics{
-		TotalUsers:     users,
-		TotalProjects:  projects,
-		TotalTasks:     totalTasks,
-		CompletedTasks: completedTasks,
-		PendingTasks:   pendingTasks,
-		RecentActivity: activity,
+		TotalUsers:      users,
+		TotalProjects:   projects,
+		TotalTasks:      totalTasks,
+		CompletedTasks:  completedTasks,
+		InProgressTasks: inProgressTasks,
+		PendingTasks:    pendingTasks,
+		OverdueTasks:    overdueTasks,
+		RecentActivity:  activity,
 	}, nil
 }
 

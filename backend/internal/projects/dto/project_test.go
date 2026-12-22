@@ -38,3 +38,31 @@ func TestProjectListQueryRejectsUnsupportedSortingAndPagination(t *testing.T) {
 		t.Fatal("unbounded page size was accepted")
 	}
 }
+
+func TestProjectPriorityValidation(t *testing.T) {
+	request := CreateProjectRequest{Name: "Migration", Priority: "IMMEDIATE"}
+	if err := request.Validate(); err == nil {
+		t.Fatal("unsupported project priority was accepted")
+	}
+
+	request.Priority = PriorityUrgent
+	if err := request.Validate(); err != nil {
+		t.Fatalf("supported project priority was rejected: %v", err)
+	}
+
+	query := ProjectListQuery{
+		Priority:  PriorityHigh,
+		SortBy:    "priority",
+		SortOrder: "desc",
+		Page:      1,
+		PageSize:  DefaultPageSize,
+	}
+	if err := query.Validate(); err != nil {
+		t.Fatalf("priority filtering and sorting were rejected: %v", err)
+	}
+
+	query.Priority = "IMMEDIATE"
+	if err := query.Validate(); err == nil {
+		t.Fatal("unsupported project priority filter was accepted")
+	}
+}

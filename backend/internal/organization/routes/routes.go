@@ -24,4 +24,5 @@ func Register(
 	group.PATCH("/users/:userID", organizationHandler.UpdateUser)
 	group.PATCH("/users/:userID/role", organizationHandler.ChangeUserRole)
 	group.POST("/users/:userID/deactivate", organizationHandler.DeactivateUser)
+	group.POST("/users/:userID/activate", organizationHandler.ActivateUser)
 }

@@ -19,6 +19,9 @@ func (Tenant) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("slug").NotEmpty().MaxLen(80),
 		field.String("name").NotEmpty().MaxLen(200),
+		field.String("contact_name").MaxLen(200).Default(""),
+		field.String("contact_email").MaxLen(320).Default(""),
+		field.String("contact_phone").MaxLen(40).Default(""),
 		field.Enum("status").Values("ACTIVE", "INACTIVE").Default("ACTIVE"),
 	}
 }

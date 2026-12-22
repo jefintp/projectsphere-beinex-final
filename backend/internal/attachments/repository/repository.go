@@ -10,11 +10,13 @@ import (
 	"github.com/google/uuid"
 	"projectsphere/backend/ent"
 	attachmentmodel "projectsphere/backend/ent/attachment"
+	auditlogmodel "projectsphere/backend/ent/auditlog"
 	"projectsphere/backend/ent/membership"
 	"projectsphere/backend/ent/project"
 	taskmodel "projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/tenant"
 	"projectsphere/backend/ent/user"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 )
 
@@ -143,6 +145,12 @@ func (r *Repository) CreateAttachment(
 	created.Edges.Task = task
 	created.Edges.Tenant = organization
 	created.Edges.UploadedBy = uploaderMembership
+	if err := auditrepo.RecordTenantEventTxForUser(
+		ctx, tx, tenantID, userID, "attachment_uploaded",
+		auditlogmodel.EntityTypeATTACHMENT, created.ID,
+	); err != nil {
+		return nil, err
+	}
 	result = attachmentRecord(created)
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit attachment creation: %w", err)

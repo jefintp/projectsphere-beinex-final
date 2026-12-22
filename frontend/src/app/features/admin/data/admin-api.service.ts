@@ -2,7 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api/api-base-url';
-import type { AuditLogListResponse, OrganizationsResponse, Organization } from '../models/admin.models';
+import type {
+  AuditLogListResponse,
+  CreateOrganizationRequest,
+  OrganizationsResponse,
+  Organization,
+} from '../models/admin.models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminApiService {
@@ -17,6 +22,10 @@ export class AdminApiService {
     return this.http.get<{ organization: Organization }>(
       `${this.baseUrl}/organizations/${encodeURIComponent(tenantId)}`,
     );
+  }
+
+  createOrganization(request: CreateOrganizationRequest): Observable<{ organization: Organization }> {
+    return this.http.post<{ organization: Organization }>(`${this.baseUrl}/organizations`, request);
   }
 
   setOrganizationStatus(tenantId: string, status: 'ACTIVE' | 'INACTIVE'): Observable<{ organization: Organization }> {

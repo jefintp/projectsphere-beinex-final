@@ -34,6 +34,8 @@ type Project struct {
 	CreatedByMembershipID *uuid.UUID `json:"created_by_membership_id,omitempty"`
 	// Status holds the value of the "status" field.
 	Status project.Status `json:"status,omitempty"`
+	// Priority holds the value of the "priority" field.
+	Priority project.Priority `json:"priority,omitempty"`
 	// StartDate holds the value of the "start_date" field.
 	StartDate *time.Time `json:"start_date,omitempty"`
 	// EndDate holds the value of the "end_date" field.
@@ -117,7 +119,7 @@ func (*Project) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case project.FieldCreatedByMembershipID:
 			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
-		case project.FieldName, project.FieldDescription, project.FieldStatus:
+		case project.FieldName, project.FieldDescription, project.FieldStatus, project.FieldPriority:
 			values[i] = new(sql.NullString)
 		case project.FieldCreatedAt, project.FieldUpdatedAt, project.FieldStartDate, project.FieldEndDate:
 			values[i] = new(sql.NullTime)
@@ -186,6 +188,12 @@ func (_m *Project) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
 			} else if value.Valid {
 				_m.Status = project.Status(value.String)
+			}
+		case project.FieldPriority:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field priority", values[i])
+			} else if value.Valid {
+				_m.Priority = project.Priority(value.String)
 			}
 		case project.FieldStartDate:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -284,6 +292,9 @@ func (_m *Project) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
+	builder.WriteString(", ")
+	builder.WriteString("priority=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Priority))
 	builder.WriteString(", ")
 	if v := _m.StartDate; v != nil {
 		builder.WriteString("start_date=")

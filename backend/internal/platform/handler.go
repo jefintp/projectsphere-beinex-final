@@ -16,6 +16,7 @@ import (
 type Service interface {
 	List(context.Context) ([]*ent.Tenant, error)
 	Get(context.Context, uuid.UUID) (*ent.Tenant, error)
+	CreateOrganization(context.Context, authdto.Principal, CreateOrganizationRequest) (*ent.Tenant, error)
 	SetStatus(context.Context, authdto.Principal, uuid.UUID, UpdateStatusRequest) (*ent.Tenant, error)
 }
 
@@ -54,6 +55,25 @@ func (h *Handler) Get(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"organization": organizationResponse(item)})
 }
 
+func (h *Handler) Create(c *gin.Context) {
+	var request CreateOrganizationRequest
+	if err := transport.BindJSON(c, &request); err != nil {
+		transport.WriteError(c, err)
+		return
+	}
+	principal, ok := middleware.Principal(c)
+	if !ok {
+		transport.WriteError(c, auth.ErrUnauthorized)
+		return
+	}
+	item, err := h.service.CreateOrganization(c.Request.Context(), principal, request)
+	if err != nil {
+		transport.WriteError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"organization": organizationResponse(item)})
+}
+
 func (h *Handler) SetStatus(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("tenantID"))
 	if err != nil {
@@ -81,6 +101,7 @@ func (h *Handler) SetStatus(c *gin.Context) {
 func organizationResponse(item *ent.Tenant) OrganizationResponse {
 	return OrganizationResponse{
 		ID: item.ID, Slug: item.Slug, Name: item.Name, Status: string(item.Status),
+		ContactName: item.ContactName, ContactEmail: item.ContactEmail, ContactPhone: item.ContactPhone,
 		CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt,
 	}
 }

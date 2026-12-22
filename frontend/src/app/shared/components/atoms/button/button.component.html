@@ -2,6 +2,8 @@
   class="button"
   [class.button-primary]="variant() === 'primary'"
   [class.button-secondary]="variant() === 'secondary'"
+  [class.button-on-brand]="variant() === 'on-brand'"
+  [class.button-compact]="size() === 'compact'"
   [class.button-block]="block()"
   [type]="type()"
   [disabled]="disabled()"

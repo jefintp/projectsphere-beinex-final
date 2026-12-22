@@ -90,6 +90,31 @@ describe('AuthService and AuthProfileService', () => {
     expect(auth.accessToken()).toBeNull();
   });
 
+  it('changes the authenticated user password through the protected endpoint', () => {
+    auth.login({ email: profile.email, password: 'valid-password' }).subscribe();
+    http.expectOne(`${apiBaseUrl}/api/v1/auth/login`).flush(authResponse);
+
+    let completed = false;
+    auth
+      .changePassword({
+        current_password: 'valid-password',
+        new_password: 'new-valid-password',
+      })
+      .subscribe(() => (completed = true));
+
+    const request = http.expectOne(`${apiBaseUrl}/api/v1/auth/password`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({
+      current_password: 'valid-password',
+      new_password: 'new-valid-password',
+    });
+    expect(request.request.headers.get('Authorization')).toBe(`Bearer ${authResponse.access_token}`);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
   it('revokes the server session and clears the local session on logout', () => {
     auth.login({ email: profile.email, password: 'valid-password' }).subscribe();
     http.expectOne(`${apiBaseUrl}/api/v1/auth/login`).flush(authResponse);

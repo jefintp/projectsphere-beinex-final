@@ -95,6 +95,14 @@ func (*testOrganizationService) DeactivateUser(
 	return dto.UserResponse{}, nil
 }
 
+func (*testOrganizationService) ActivateUser(
+	context.Context,
+	authdto.Principal,
+	uuid.UUID,
+) (dto.UserResponse, error) {
+	return dto.UserResponse{}, nil
+}
+
 func newTestRouter(principal authdto.Principal, service *testOrganizationService) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()

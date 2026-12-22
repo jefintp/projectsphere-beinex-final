@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 	"projectsphere/backend/ent"
 	"projectsphere/backend/ent/membership"
@@ -16,13 +16,14 @@ import (
 	"projectsphere/backend/internal/auth/dto"
 	"projectsphere/backend/internal/auth/repository"
 	"projectsphere/backend/internal/auth/token"
-
-	"github.com/google/uuid"
+	"projectsphere/backend/internal/organization"
 )
 
 type Repository interface {
-	Register(context.Context, string, string, string, string, string) (repository.Registration, error)
+	Register(context.Context, string, string, string, string, string, string, string, string) (repository.Registration, error)
 	FindAccountByEmail(context.Context, string) (*repository.Account, error)
+	PasswordHash(context.Context, uuid.UUID) (string, error)
+	ChangePassword(context.Context, dto.Principal, string, string, time.Time) error
 	CreateSession(context.Context, uuid.UUID, uuid.UUID, time.Time) error
 	ResolveSession(context.Context, dto.TokenClaims) (dto.Principal, error)
 	RevokeSession(context.Context, dto.Principal, time.Time) error
@@ -54,7 +55,10 @@ func (s *Service) Register(ctx context.Context, request dto.RegisterRequest) (dt
 	account, err := s.repository.Register(
 		ctx,
 		strings.TrimSpace(request.OrganizationName),
-		organizationSlug(request.OrganizationName),
+		organization.Slug(request.OrganizationName),
+		strings.TrimSpace(request.ContactName),
+		dto.NormalizeEmail(request.ContactEmail),
+		strings.TrimSpace(request.ContactPhone),
 		strings.TrimSpace(request.AdminName),
 		email,
 		string(passwordHash),
@@ -145,6 +149,37 @@ func (s *Service) Logout(ctx context.Context, principal dto.Principal) error {
 	return nil
 }
 
+func (s *Service) ChangePassword(
+	ctx context.Context,
+	principal dto.Principal,
+	request dto.ChangePasswordRequest,
+) error {
+	if err := request.Validate(); err != nil {
+		return auth.ErrInvalidRequest
+	}
+	passwordHash, err := s.repository.PasswordHash(ctx, principal.UserID)
+	if err != nil {
+		return publicOrInternal(err)
+	}
+	if bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(request.CurrentPassword)) != nil {
+		return auth.ErrCurrentPassword
+	}
+	newPasswordHash, err := bcrypt.GenerateFromPassword([]byte(request.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return auth.Internal(err)
+	}
+	if err := s.repository.ChangePassword(
+		ctx,
+		principal,
+		passwordHash,
+		string(newPasswordHash),
+		s.now(),
+	); err != nil {
+		return publicOrInternal(err)
+	}
+	return nil
+}
+
 func Profile(principal dto.Principal) dto.Profile {
 	profile := dto.Profile{
 		ID:     principal.UserID,
@@ -185,28 +220,6 @@ func activeIdentity(account *repository.Account) (string, *uuid.UUID, string, er
 	}
 	tenantID := active[0].TenantID
 	return active[0].Edges.Role.Code, &tenantID, active[0].Edges.Tenant.Name, nil
-}
-
-func organizationSlug(name string) string {
-	var slug strings.Builder
-	lastHyphen := false
-	for _, char := range strings.ToLower(strings.TrimSpace(name)) {
-		if unicode.IsLetter(char) && char <= unicode.MaxASCII || char >= '0' && char <= '9' {
-			slug.WriteRune(char)
-			lastHyphen = false
-		} else if slug.Len() > 0 && !lastHyphen {
-			slug.WriteByte('-')
-			lastHyphen = true
-		}
-		if slug.Len() >= 70 {
-			break
-		}
-	}
-	base := strings.Trim(slug.String(), "-")
-	if base == "" {
-		base = "organization"
-	}
-	return base + "-" + uuid.NewString()[:8]
 }
 
 func publicOrInternal(err error) error {

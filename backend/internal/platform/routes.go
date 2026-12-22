@@ -15,6 +15,7 @@ func Register(
 	group.Use(middleware.RequireAuth(authenticator))
 	group.Use(middleware.RequireRoles(auth.RoleSuperAdmin))
 	group.GET("", handler.List)
+	group.POST("", handler.Create)
 	group.GET("/:tenantID", handler.Get)
 	group.PATCH("/:tenantID/status", handler.SetStatus)
 }

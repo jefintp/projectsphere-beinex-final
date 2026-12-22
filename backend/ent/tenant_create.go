@@ -71,6 +71,48 @@ func (_c *TenantCreate) SetName(v string) *TenantCreate {
 	return _c
 }
 
+// SetContactName sets the "contact_name" field.
+func (_c *TenantCreate) SetContactName(v string) *TenantCreate {
+	_c.mutation.SetContactName(v)
+	return _c
+}
+
+// SetNillableContactName sets the "contact_name" field if the given value is not nil.
+func (_c *TenantCreate) SetNillableContactName(v *string) *TenantCreate {
+	if v != nil {
+		_c.SetContactName(*v)
+	}
+	return _c
+}
+
+// SetContactEmail sets the "contact_email" field.
+func (_c *TenantCreate) SetContactEmail(v string) *TenantCreate {
+	_c.mutation.SetContactEmail(v)
+	return _c
+}
+
+// SetNillableContactEmail sets the "contact_email" field if the given value is not nil.
+func (_c *TenantCreate) SetNillableContactEmail(v *string) *TenantCreate {
+	if v != nil {
+		_c.SetContactEmail(*v)
+	}
+	return _c
+}
+
+// SetContactPhone sets the "contact_phone" field.
+func (_c *TenantCreate) SetContactPhone(v string) *TenantCreate {
+	_c.mutation.SetContactPhone(v)
+	return _c
+}
+
+// SetNillableContactPhone sets the "contact_phone" field if the given value is not nil.
+func (_c *TenantCreate) SetNillableContactPhone(v *string) *TenantCreate {
+	if v != nil {
+		_c.SetContactPhone(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *TenantCreate) SetStatus(v tenant.Status) *TenantCreate {
 	_c.mutation.SetStatus(v)
@@ -292,6 +334,18 @@ func (_c *TenantCreate) defaults() {
 		v := tenant.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.ContactName(); !ok {
+		v := tenant.DefaultContactName
+		_c.mutation.SetContactName(v)
+	}
+	if _, ok := _c.mutation.ContactEmail(); !ok {
+		v := tenant.DefaultContactEmail
+		_c.mutation.SetContactEmail(v)
+	}
+	if _, ok := _c.mutation.ContactPhone(); !ok {
+		v := tenant.DefaultContactPhone
+		_c.mutation.SetContactPhone(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := tenant.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -324,6 +378,30 @@ func (_c *TenantCreate) check() error {
 	if v, ok := _c.mutation.Name(); ok {
 		if err := tenant.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Tenant.name": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ContactName(); !ok {
+		return &ValidationError{Name: "contact_name", err: errors.New(`ent: missing required field "Tenant.contact_name"`)}
+	}
+	if v, ok := _c.mutation.ContactName(); ok {
+		if err := tenant.ContactNameValidator(v); err != nil {
+			return &ValidationError{Name: "contact_name", err: fmt.Errorf(`ent: validator failed for field "Tenant.contact_name": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ContactEmail(); !ok {
+		return &ValidationError{Name: "contact_email", err: errors.New(`ent: missing required field "Tenant.contact_email"`)}
+	}
+	if v, ok := _c.mutation.ContactEmail(); ok {
+		if err := tenant.ContactEmailValidator(v); err != nil {
+			return &ValidationError{Name: "contact_email", err: fmt.Errorf(`ent: validator failed for field "Tenant.contact_email": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ContactPhone(); !ok {
+		return &ValidationError{Name: "contact_phone", err: errors.New(`ent: missing required field "Tenant.contact_phone"`)}
+	}
+	if v, ok := _c.mutation.ContactPhone(); ok {
+		if err := tenant.ContactPhoneValidator(v); err != nil {
+			return &ValidationError{Name: "contact_phone", err: fmt.Errorf(`ent: validator failed for field "Tenant.contact_phone": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Status(); !ok {
@@ -384,6 +462,18 @@ func (_c *TenantCreate) createSpec() (*Tenant, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(tenant.FieldName, field.TypeString, value)
 		_node.Name = value
+	}
+	if value, ok := _c.mutation.ContactName(); ok {
+		_spec.SetField(tenant.FieldContactName, field.TypeString, value)
+		_node.ContactName = value
+	}
+	if value, ok := _c.mutation.ContactEmail(); ok {
+		_spec.SetField(tenant.FieldContactEmail, field.TypeString, value)
+		_node.ContactEmail = value
+	}
+	if value, ok := _c.mutation.ContactPhone(); ok {
+		_spec.SetField(tenant.FieldContactPhone, field.TypeString, value)
+		_node.ContactPhone = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(tenant.FieldStatus, field.TypeEnum, value)

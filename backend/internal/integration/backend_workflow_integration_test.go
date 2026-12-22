@@ -29,6 +29,7 @@ import (
 	attachmentRoutes "projectsphere/backend/internal/attachments/routes"
 	attachmentService "projectsphere/backend/internal/attachments/service"
 	"projectsphere/backend/internal/attachments/storage"
+	auditAPI "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 	projectAuthorization "projectsphere/backend/internal/auth/authorization"
 	authHandler "projectsphere/backend/internal/auth/handler"
@@ -306,6 +307,21 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 		t.Fatalf("Organization A task list leaked other-tenant tasks: %+v", adminTasks.Tasks)
 	}
 	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "IN_PROGRESS"}), http.StatusOK)
+	inProgressDashboard := get("/api/v1/dashboard", adminAToken)
+	requireStatus(t, inProgressDashboard, http.StatusOK)
+	var inProgressDashboardData struct {
+		OrganizationAdmin struct {
+			InProgressTasks int `json:"in_progress_tasks"`
+			OverdueTasks    int `json:"overdue_tasks"`
+		} `json:"organization_admin"`
+	}
+	if err := json.Unmarshal(inProgressDashboard.recorder.Body.Bytes(), &inProgressDashboardData); err != nil {
+		t.Fatalf("decode in-progress organization dashboard: %v", err)
+	}
+	if inProgressDashboardData.OrganizationAdmin.InProgressTasks != 1 ||
+		inProgressDashboardData.OrganizationAdmin.OverdueTasks != 1 {
+		t.Fatalf("Organization Admin task metrics are incorrect: %+v", inProgressDashboardData.OrganizationAdmin)
+	}
 	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "REVIEW"}), http.StatusOK)
 	requireStatus(t, patch(taskPathA+"/status", teamAToken, map[string]string{"status": "COMPLETED"}), http.StatusConflict)
 	adminDashboard := get("/api/v1/dashboard?tenant_id="+adminB.TenantID.String(), adminAToken)
@@ -313,11 +329,13 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	var adminDashboardData struct {
 		Role              string `json:"role"`
 		OrganizationAdmin struct {
-			TotalUsers     int `json:"total_users"`
-			TotalProjects  int `json:"total_projects"`
-			TotalTasks     int `json:"total_tasks"`
-			CompletedTasks int `json:"completed_tasks"`
-			PendingTasks   int `json:"pending_tasks"`
+			TotalUsers      int `json:"total_users"`
+			TotalProjects   int `json:"total_projects"`
+			TotalTasks      int `json:"total_tasks"`
+			CompletedTasks  int `json:"completed_tasks"`
+			InProgressTasks int `json:"in_progress_tasks"`
+			PendingTasks    int `json:"pending_tasks"`
+			OverdueTasks    int `json:"overdue_tasks"`
 		} `json:"organization_admin"`
 		SuperAdmin any `json:"super_admin"`
 	}
@@ -329,7 +347,9 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 		adminDashboardData.OrganizationAdmin.TotalProjects != 1 ||
 		adminDashboardData.OrganizationAdmin.TotalTasks != 1 ||
 		adminDashboardData.OrganizationAdmin.CompletedTasks != 0 ||
+		adminDashboardData.OrganizationAdmin.InProgressTasks != 0 ||
 		adminDashboardData.OrganizationAdmin.PendingTasks != 0 ||
+		adminDashboardData.OrganizationAdmin.OverdueTasks != 1 ||
 		adminDashboardData.SuperAdmin != nil {
 		t.Fatalf("Organization A dashboard contains incorrect or platform metrics: %+v", adminDashboardData)
 	}
@@ -385,6 +405,33 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 		commentEnvelope.Comment.Author.Email != emails["teamA"] ||
 		commentEnvelope.Comment.CreatedAt.IsZero() {
 		t.Fatalf("created comment did not preserve authenticated author/task metadata: %+v", commentEnvelope.Comment)
+	}
+	auditResponse := get("/api/v1/audit-logs?page_size=100", adminAToken)
+	requireStatus(t, auditResponse, http.StatusOK)
+	var auditEntries struct {
+		Logs []struct {
+			Action string `json:"action"`
+		} `json:"logs"`
+	}
+	if err := json.Unmarshal(auditResponse.recorder.Body.Bytes(), &auditEntries); err != nil {
+		t.Fatalf("decode tenant audit logs: %v", err)
+	}
+	auditedActions := make(map[string]bool, len(auditEntries.Logs))
+	for _, entry := range auditEntries.Logs {
+		auditedActions[entry.Action] = true
+	}
+	for _, action := range []string{
+		"project_created",
+		"project_updated",
+		"project_member_added",
+		"task_created",
+		"task_assigned",
+		"task_status_changed",
+		"comment_created",
+	} {
+		if !auditedActions[action] {
+			t.Errorf("audit logs are missing action %q", action)
+		}
 	}
 	commentList := get(commentPath, teamAToken)
 	requireStatus(t, commentList, http.StatusOK)
@@ -765,6 +812,9 @@ func integrationRouter(t *testing.T, client *ent.Client) *gin.Engine {
 		notificationHandler.New(notificationService.New(notificationRepository.New(client))),
 		authentication,
 	)
+	auditHandler := auditAPI.NewHandler(auditAPI.New(client))
+	auditAPI.RegisterTenant(router, auditHandler, authentication)
+	auditAPI.RegisterPlatform(router, auditHandler, authentication)
 	return router
 }
 
@@ -947,6 +997,7 @@ func createTask(
 	response := post("/api/v1/tasks", bearer, map[string]string{
 		"project_id": projectID.String(), "title": title, "description": title + " description",
 		"assigned_user_id": assigneeID.String(),
+		"due_date":         time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02"),
 	})
 	requireStatus(t, response, http.StatusCreated)
 	var result struct {

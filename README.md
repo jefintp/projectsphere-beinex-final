@@ -257,18 +257,15 @@ Live E2E requires migrated PostgreSQL and running frontend/API services. See [Te
 - Embedded OpenAPI: [backend/internal/openapi/openapi.yaml](backend/internal/openapi/openapi.yaml)
 - Served at `GET /openapi.yaml`
 - Project/task API notes: [projects-api.md](backend/docs/projects-api.md) and [tasks-api.md](backend/docs/tasks-api.md)
+- Fixed roles and user provisioning: [roles-and-permissions.md](backend/docs/roles-and-permissions.md)
 - Endpoint summary: [API documentation](docs/API.md)
-
-The current OpenAPI file may not enumerate every newly implemented audit/platform route. Check route registration and
-the OpenAPI file before relying on generated clients.
 
 ## CI/CD
 
 GitHub Actions workflow: [.github/workflows/ci.yml](.github/workflows/ci.yml)
 
-The CI run checks formatting, backend vet/tests, frontend lint/unit tests/build, and Docker image builds. GitHub Actions
-run `50978182973` was reported successful. Node.js 20 deprecation warnings appeared for used GitHub Actions runtimes but
-did not fail the run.
+The CI workflow checks formatting, backend vet/tests against a migrated PostgreSQL service, frontend lint/unit tests/build,
+an end-to-end browser workflow, and Docker image builds. Check the latest workflow run for its result.
 
 ## Assessment documentation
 

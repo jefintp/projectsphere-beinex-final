@@ -20,8 +20,11 @@
       <div class="account-copy">
         <span class="account-name">{{ auth.currentUser()?.name }}</span>
         <span class="account-role">{{ roleLabel() }}</span>
+        @if (auth.currentUser()?.organization_name; as organizationName) {
+          <span class="account-organization">{{ organizationName }}</span>
+        }
       </div>
-      <app-button type="button" variant="secondary" (click)="logout()">Sign out</app-button>
+      <app-button type="button" variant="on-brand" size="compact" (click)="logout()">Sign out</app-button>
     </div>
   </header>
 

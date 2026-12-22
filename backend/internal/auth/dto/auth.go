@@ -10,6 +10,9 @@ import (
 
 type RegisterRequest struct {
 	OrganizationName string `json:"organization_name"`
+	ContactName      string `json:"contact_name,omitempty"`
+	ContactEmail     string `json:"contact_email,omitempty"`
+	ContactPhone     string `json:"contact_phone,omitempty"`
 	AdminName        string `json:"admin_name"`
 	Email            string `json:"email"`
 	Password         string `json:"password"`
@@ -21,6 +24,14 @@ func (r RegisterRequest) Validate() error {
 	}
 	if strings.TrimSpace(r.AdminName) == "" || len(strings.TrimSpace(r.AdminName)) > 200 {
 		return errors.New("admin_name is required and must be at most 200 characters")
+	}
+	if len(strings.TrimSpace(r.ContactName)) > 200 ||
+		len(strings.TrimSpace(r.ContactEmail)) > 320 ||
+		len(strings.TrimSpace(r.ContactPhone)) > 40 {
+		return errors.New("organization contact details exceed the allowed length")
+	}
+	if contactEmail := strings.TrimSpace(r.ContactEmail); contactEmail != "" && !validEmail(contactEmail) {
+		return errors.New("contact_email must be a valid email address")
 	}
 	if !validEmail(r.Email) {
 		return errors.New("email must be a valid email address")
@@ -34,6 +45,20 @@ func (r RegisterRequest) Validate() error {
 type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+}
+
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+func (r ChangePasswordRequest) Validate() error {
+	if len(r.CurrentPassword) == 0 || len(r.CurrentPassword) > 72 ||
+		len(r.NewPassword) < 12 || len(r.NewPassword) > 72 ||
+		r.CurrentPassword == r.NewPassword {
+		return errors.New("current_password and a different new_password are required")
+	}
+	return nil
 }
 
 func (r LoginRequest) Validate() error {

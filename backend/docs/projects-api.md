@@ -31,6 +31,7 @@ Create request:
   "name": "Website refresh",
   "description": "Rework the public site",
   "status": "PLANNED",
+  "priority": "MEDIUM",
   "start_date": "2026-03-01",
   "end_date": "2026-06-30"
 }
@@ -38,11 +39,14 @@ Create request:
 
 `status` defaults to `PLANNED`; supported values are `PLANNED`, `ACTIVE`, `ON_HOLD`, `COMPLETED`, and `ARCHIVED`. Dates use `YYYY-MM-DD`; the end date cannot precede the start date. The server records `tenant_id` and `created_by` from the authenticated identity.
 
+`priority` defaults to `MEDIUM`; supported values are `LOW`, `MEDIUM`, `HIGH`, and `URGENT`. Updates require a priority.
+
 List query parameters:
 
 - `q`: case-insensitive search over project name and description.
 - `status`: optional status filter.
-- `sort_by`: `name`, `created_at`, `updated_at`, or `start_date` (default `updated_at`).
+- `priority`: optional priority filter.
+- `sort_by`: `name`, `created_at`, `updated_at`, `start_date`, or `priority` (default `updated_at`).
 - `sort_order`: `asc` or `desc` (default `desc`).
 - `page` and `page_size`: default to `1` and `20`; maximum page size is `100`.
 
@@ -81,7 +85,8 @@ Successful creation returns `201`; reads and updates return `200`; archive/remov
 
 ## Database migration
 
-Project creator membership is added by `003_project_creator.sql`. Apply pending migrations from `backend` with:
+Project creator membership is added by `003_project_creator.sql`; project priority is added by
+`008_project_priority.sql`. Apply pending migrations from `backend` with:
 
 ```powershell
 go run ./cmd/migrate

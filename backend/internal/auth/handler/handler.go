@@ -68,3 +68,21 @@ func (h *Handler) Logout(c *gin.Context) {
 	}
 	c.Status(http.StatusNoContent)
 }
+
+func (h *Handler) ChangePassword(c *gin.Context) {
+	var request dto.ChangePasswordRequest
+	if err := transport.BindJSON(c, &request); err != nil {
+		transport.WriteError(c, err)
+		return
+	}
+	principal, ok := middleware.Principal(c)
+	if !ok {
+		transport.WriteError(c, auth.ErrUnauthorized)
+		return
+	}
+	if err := h.service.ChangePassword(c.Request.Context(), principal, request); err != nil {
+		transport.WriteError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}

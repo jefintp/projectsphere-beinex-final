@@ -16,10 +16,30 @@ import (
 )
 
 type Repository interface {
-	CreateProject(context.Context, uuid.UUID, uuid.UUID, string, string, string, *time.Time, *time.Time) (*repository.ProjectRecord, error)
+	CreateProject(
+		context.Context,
+		uuid.UUID,
+		uuid.UUID,
+		string,
+		string,
+		string,
+		string,
+		*time.Time,
+		*time.Time,
+	) (*repository.ProjectRecord, error)
 	ListProjects(context.Context, authorization.ProjectScope, repository.ProjectFilters) ([]*repository.ProjectRecord, int, error)
 	GetProject(context.Context, uuid.UUID, uuid.UUID) (*repository.ProjectRecord, error)
-	UpdateProject(context.Context, uuid.UUID, uuid.UUID, string, string, string, *time.Time, *time.Time) (*repository.ProjectRecord, error)
+	UpdateProject(
+		context.Context,
+		uuid.UUID,
+		uuid.UUID,
+		string,
+		string,
+		string,
+		string,
+		*time.Time,
+		*time.Time,
+	) (*repository.ProjectRecord, error)
 	ArchiveProject(context.Context, uuid.UUID, uuid.UUID) error
 	ListMembers(context.Context, uuid.UUID, uuid.UUID, int, int) ([]*repository.ProjectMemberRecord, int, error)
 	ListEligibleMembers(
@@ -73,6 +93,10 @@ func (s *Service) CreateProject(
 	if status == "" {
 		status = dto.StatusPlanned
 	}
+	priority := request.Priority
+	if priority == "" {
+		priority = dto.PriorityMedium
+	}
 	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	record, err := s.repository.CreateProject(
 		ctx,
@@ -81,6 +105,7 @@ func (s *Service) CreateProject(
 		strings.TrimSpace(request.Name),
 		strings.TrimSpace(request.Description),
 		status,
+		priority,
 		startDate,
 		endDate,
 	)
@@ -106,6 +131,7 @@ func (s *Service) ListProjects(
 	records, total, err := s.repository.ListProjects(ctx, scope, repository.ProjectFilters{
 		Search:    strings.TrimSpace(query.Search),
 		Status:    query.Status,
+		Priority:  query.Priority,
 		SortBy:    query.SortBy,
 		SortOrder: query.SortOrder,
 		Offset:    (query.Page - 1) * query.PageSize,
@@ -180,6 +206,7 @@ func (s *Service) UpdateProject(
 		strings.TrimSpace(request.Name),
 		strings.TrimSpace(request.Description),
 		request.Status,
+		request.Priority,
 		startDate,
 		endDate,
 	)
@@ -204,6 +231,7 @@ func (s *Service) ArchiveProject(
 	if err != nil {
 		return err
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	if err := s.repository.ArchiveProject(ctx, tenantID, projectID); err != nil {
 		return publicOrInternal(err)
 	}
@@ -314,6 +342,7 @@ func (s *Service) AddMember(
 	if err != nil {
 		return dto.ProjectMemberResponse{}, err
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	record, err := s.repository.AddMember(ctx, tenantID, projectID, request.UserID)
 	if err != nil {
 		return dto.ProjectMemberResponse{}, publicOrInternal(err)
@@ -337,6 +366,7 @@ func (s *Service) RemoveMember(
 	if err != nil {
 		return err
 	}
+	ctx = auditrepo.WithActor(ctx, principal.UserID)
 	if err := s.repository.RemoveMember(ctx, tenantID, projectID, userID); err != nil {
 		return publicOrInternal(err)
 	}
@@ -366,6 +396,7 @@ func projectResponse(record *repository.ProjectRecord) dto.ProjectResponse {
 		Name:        item.Name,
 		Description: item.Description,
 		Status:      string(item.Status),
+		Priority:    string(item.Priority),
 		StartDate:   dto.FormatDate(item.StartDate),
 		EndDate:     dto.FormatDate(item.EndDate),
 		CreatedAt:   item.CreatedAt,

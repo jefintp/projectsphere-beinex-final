@@ -1,4 +1,5 @@
 export type ProjectStatus = 'PLANNED' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'ARCHIVED';
+export type ProjectPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
 export interface UserSummary {
   id: string;
@@ -12,6 +13,7 @@ export interface Project {
   name: string;
   description: string;
   status: ProjectStatus;
+  priority: ProjectPriority;
   start_date?: string;
   end_date?: string;
   project_managers?: UserSummary[];
@@ -30,7 +32,8 @@ export interface ProjectListResponse {
 export interface ProjectListQuery {
   q?: string;
   status?: ProjectStatus;
-  sort_by: 'name' | 'created_at' | 'updated_at' | 'start_date';
+  priority?: ProjectPriority;
+  sort_by: 'name' | 'created_at' | 'updated_at' | 'start_date' | 'priority';
   sort_order: 'asc' | 'desc';
   page: number;
   page_size: number;
@@ -40,6 +43,7 @@ export interface ProjectRequest {
   name: string;
   description: string;
   status: ProjectStatus;
+  priority: ProjectPriority;
   start_date?: string;
   end_date?: string;
 }

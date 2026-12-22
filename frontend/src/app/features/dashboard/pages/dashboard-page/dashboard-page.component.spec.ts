@@ -100,12 +100,16 @@ describe('DashboardPageComponent', () => {
         total_projects: 0,
         total_tasks: 0,
         completed_tasks: 0,
+        in_progress_tasks: 0,
         pending_tasks: 0,
+        overdue_tasks: 0,
         recent_activity: [],
       },
     });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('No recent activity has been recorded yet.');
+    expect(fixture.nativeElement.textContent).toContain('Tasks in progress');
+    expect(fixture.nativeElement.textContent).toContain('Overdue tasks');
   });
 });

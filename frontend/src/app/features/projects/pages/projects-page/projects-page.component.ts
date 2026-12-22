@@ -7,7 +7,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { ProjectsApiService } from '../../data/projects-api.service';
-import type { Project, ProjectListQuery, ProjectStatus } from '../../models/project.models';
+import type { Project, ProjectListQuery, ProjectPriority, ProjectStatus } from '../../models/project.models';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +38,7 @@ export class ProjectsPageComponent {
   protected readonly filters = this.formBuilder.nonNullable.group({
     q: [''],
     status: [''],
+    priority: [''],
     sort_by: ['updated_at'],
     sort_order: ['desc'],
   });
@@ -55,6 +56,7 @@ export class ProjectsPageComponent {
     const query: ProjectListQuery = {
       q: values.q.trim() || undefined,
       status: (values.status || undefined) as ProjectStatus | undefined,
+      priority: (values.priority || undefined) as ProjectPriority | undefined,
       sort_by: values.sort_by as ProjectListQuery['sort_by'],
       sort_order: values.sort_order as ProjectListQuery['sort_order'],
       page,

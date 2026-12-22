@@ -46,6 +46,9 @@ func (r *Repository) Register(
 	ctx context.Context,
 	organizationName string,
 	slug string,
+	contactName string,
+	contactEmail string,
+	contactPhone string,
 	adminName string,
 	email string,
 	passwordHash string,
@@ -79,7 +82,13 @@ func (r *Repository) Register(
 		return Registration{}, auth.ErrConflict
 	}
 
-	org, err := tx.Tenant.Create().SetSlug(slug).SetName(organizationName).Save(ctx)
+	org, err := tx.Tenant.Create().
+		SetSlug(slug).
+		SetName(organizationName).
+		SetContactName(contactName).
+		SetContactEmail(contactEmail).
+		SetContactPhone(contactPhone).
+		Save(ctx)
 	if err != nil {
 		return Registration{}, registrationError(err)
 	}
@@ -176,6 +185,89 @@ func (r *Repository) CreateSession(ctx context.Context, sessionID, userID uuid.U
 		Save(ctx); err != nil {
 		return fmt.Errorf("create authentication session: %w", err)
 	}
+	return nil
+}
+
+func (r *Repository) PasswordHash(ctx context.Context, userID uuid.UUID) (string, error) {
+	account, err := r.client.User.Query().
+		Where(user.IDEQ(userID), user.IsActiveEQ(true)).
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return "", auth.ErrUnauthorized
+	}
+	if err != nil {
+		return "", fmt.Errorf("load authenticated user's password hash: %w", err)
+	}
+	return account.PasswordHash, nil
+}
+
+func (r *Repository) ChangePassword(
+	ctx context.Context,
+	principal dto.Principal,
+	currentHash string,
+	newHash string,
+	at time.Time,
+) (err error) {
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return fmt.Errorf("begin password change: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			rollbackErr := tx.Rollback()
+			if rollbackErr != nil {
+				err = errors.Join(err, fmt.Errorf("rollback password change: %w", rollbackErr))
+			}
+		}
+	}()
+
+	updated, err := tx.User.Update().
+		Where(user.IDEQ(principal.UserID), user.IsActiveEQ(true), user.PasswordHashEQ(currentHash)).
+		SetPasswordHash(newHash).
+		Save(ctx)
+	if err != nil {
+		return fmt.Errorf("update account password: %w", err)
+	}
+	if updated != 1 {
+		return auth.ErrCurrentPassword
+	}
+	if _, err := tx.AuthSession.Update().
+		Where(
+			authsession.UserIDEQ(principal.UserID),
+			authsession.IDNEQ(principal.SessionID),
+			authsession.RevokedAtIsNil(),
+		).
+		SetRevokedAt(at).
+		Save(ctx); err != nil {
+		return fmt.Errorf("revoke other sessions after password change: %w", err)
+	}
+	if principal.TenantID != nil {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx,
+			tx,
+			*principal.TenantID,
+			principal.UserID,
+			"account_password_changed",
+			auditlogmodel.EntityTypeUSER,
+			principal.UserID,
+		); err != nil {
+			return err
+		}
+	} else if err := auditrepo.RecordPlatformEvent(
+		ctx,
+		tx,
+		principal.UserID,
+		"account_password_changed",
+		auditlogmodel.EntityTypeUSER,
+		principal.UserID,
+	); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit password change: %w", err)
+	}
+	committed = true
 	return nil
 }
 

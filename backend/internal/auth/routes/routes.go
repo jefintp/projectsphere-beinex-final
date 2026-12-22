@@ -23,4 +23,5 @@ func RegisterAuth(router *gin.Engine, authHandler *handler.Handler, authService 
 	))
 	protected.GET("/me", authHandler.Profile)
 	protected.POST("/logout", authHandler.Logout)
+	protected.PATCH("/password", authHandler.ChangePassword)
 }

@@ -14,6 +14,11 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
 export interface RegistrationRequest {
   organization_name: string;
   admin_name: string;

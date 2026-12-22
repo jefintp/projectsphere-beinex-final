@@ -39,10 +39,16 @@ test('organization setup leads to team member task status and comment workflow',
 
   const projectCreate = await request.post(`${apiUrl}/api/v1/projects`, {
     headers: adminHeaders,
-    data: { name: `E2E Project ${suffix}`, description: 'End-to-end project workflow', status: 'ACTIVE' },
+    data: {
+      name: `E2E Project ${suffix}`,
+      description: 'End-to-end project workflow',
+      status: 'ACTIVE',
+      priority: 'HIGH',
+    },
   });
   expect(projectCreate.status()).toBe(201);
   const projectData = await projectCreate.json();
+  expect(projectData.project.priority).toBe('HIGH');
 
   const addMember = await request.post(`${apiUrl}/api/v1/projects/${projectData.project.id}/members`, {
     headers: adminHeaders,

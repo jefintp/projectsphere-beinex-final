@@ -1,10 +1,10 @@
 .registration-card {
-  max-width: 33rem;
+  max-width: 31rem;
 }
 
 .registration-heading,
 .success-state {
-  margin: var(--space-7) 0 var(--space-5);
+  margin: 0 0 var(--space-5);
 }
 
 .eyebrow {
@@ -31,7 +31,19 @@ h1 {
 
 form {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.registration-fields {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.registration-field-wide,
+.form-error,
+form app-button {
+  grid-column: 1 / -1;
 }
 
 .form-error {
@@ -61,4 +73,10 @@ form {
 .continue-link {
   display: inline-flex;
   margin-top: var(--space-5);
+}
+
+@media (max-width: 720px) {
+  .registration-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

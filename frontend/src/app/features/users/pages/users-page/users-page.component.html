@@ -1,5 +1,176 @@
-<section class="feature-page">
-  <p class="eyebrow">ADMINISTRATION</p>
-  <h1>Users</h1>
-  <p>Organization user management will be added in a later feature pass.</p>
+<section class="users-page" aria-labelledby="users-title">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">ORGANIZATION</p>
+      <h1 id="users-title">Users</h1>
+      <p class="page-description">Create accounts and manage organization roles and access.</p>
+    </div>
+    @if (!createFormOpen()) {
+      <button class="primary-button" type="button" (click)="openCreateForm()">Add user</button>
+    }
+  </header>
+
+  @if (successMessage(); as message) {
+    <p class="state-message state-success" role="status">{{ message }}</p>
+  }
+  @if (errorMessage(); as message) {
+    <p class="state-message state-error" role="alert">{{ message }}</p>
+  }
+
+  @if (createFormOpen()) {
+    <form class="user-form" [formGroup]="createForm" (ngSubmit)="submitCreate()" novalidate>
+      <div>
+        <p class="eyebrow">NEW ACCOUNT</p>
+        <h2>Add an organization user</h2>
+        <p class="form-description">The user can sign in with this email and initial password.</p>
+      </div>
+      <label>
+        <span>Name</span>
+        <input formControlName="name" autocomplete="name" maxlength="200" />
+        @if (createForm.controls.name.touched && createForm.controls.name.invalid) {
+          <small class="field-error">Enter a name of up to 200 characters.</small>
+        }
+      </label>
+      <label>
+        <span>Email</span>
+        <input formControlName="email" type="email" autocomplete="email" maxlength="320" />
+        @if (createForm.controls.email.touched && createForm.controls.email.invalid) {
+          <small class="field-error">Enter a valid email address.</small>
+        }
+      </label>
+      <label>
+        <span>Initial password</span>
+        <input formControlName="password" type="password" autocomplete="new-password" maxlength="72" />
+        @if (createForm.controls.password.touched && createForm.controls.password.invalid) {
+          <small class="field-error">Use a password between 12 and 72 characters.</small>
+        }
+      </label>
+      <label>
+        <span>Role</span>
+        <select formControlName="role_code">
+          <option value="ORGANIZATION_ADMIN">Organization Admin</option>
+          <option value="PROJECT_MANAGER">Project Manager</option>
+          <option value="TEAM_MEMBER">Team Member</option>
+        </select>
+      </label>
+      <p class="security-note">Passwords are stored as hashes. Share the initial password with the user securely.</p>
+      <div class="form-actions">
+        <button class="secondary-button" type="button" (click)="cancelForm()">Cancel</button>
+        <button class="primary-button" type="submit" [disabled]="submitting()">
+          {{ submitting() ? 'Creating…' : 'Create user' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <p class="state-message" aria-live="polite">Loading organization users…</p>
+  } @else if (users().length === 0) {
+    <div class="empty-panel">
+      <h2>No users yet</h2>
+      <p>Add organization admins, project managers, or team members to get started.</p>
+      @if (!createFormOpen()) {
+        <button class="primary-button" type="button" (click)="openCreateForm()">Add first user</button>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">User</th>
+            <th scope="col">Role</th>
+            <th scope="col">Membership</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of users(); track user.id) {
+            <tr>
+              <td>
+                @if (editingUserId() === user.id) {
+                  <form class="inline-edit" [formGroup]="editForm" (ngSubmit)="saveEdit(user)" novalidate>
+                    <label>
+                      <span class="visually-hidden">Name</span>
+                      <input formControlName="name" autocomplete="name" maxlength="200" />
+                    </label>
+                    <label>
+                      <span class="visually-hidden">Email</span>
+                      <input formControlName="email" type="email" autocomplete="email" maxlength="320" />
+                    </label>
+                    <div class="row-actions">
+                      <button class="text-button" type="submit" [disabled]="savingUserId() !== null">
+                        {{ savingUserId() === user.id ? 'Saving…' : 'Save' }}
+                      </button>
+                      <button class="text-button" type="button" (click)="cancelForm()">Cancel</button>
+                    </div>
+                  </form>
+                } @else {
+                  <strong>{{ user.name }}</strong>
+                  <span class="user-email">{{ user.email }}</span>
+                }
+              </td>
+              <td>
+                <label class="role-control">
+                  <span class="visually-hidden">Role for {{ user.name }}</span>
+                  <select
+                    [value]="roleSelection(user)"
+                    [disabled]="savingUserId() !== null || user.id === currentUserId()"
+                    (change)="updateRoleSelection(user.id, $event); changeRole(user, $event)"
+                  >
+                    <option value="ORGANIZATION_ADMIN">Organization Admin</option>
+                    <option value="PROJECT_MANAGER">Project Manager</option>
+                    <option value="TEAM_MEMBER">Team Member</option>
+                  </select>
+                </label>
+              </td>
+              <td>
+                <span class="membership-status" [class.status-inactive]="user.membership_status === 'INACTIVE'">
+                  {{ user.membership_status === 'ACTIVE' ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="row-actions">
+                @if (editingUserId() !== user.id) {
+                  <button
+                    class="text-button"
+                    type="button"
+                    [disabled]="savingUserId() !== null"
+                    (click)="beginEdit(user)"
+                  >
+                    Edit
+                  </button>
+                }
+                <button
+                  class="text-button"
+                  type="button"
+                  [disabled]="savingUserId() !== null || user.id === currentUserId()"
+                  (click)="setActive(user)"
+                >
+                  {{ user.membership_status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="pagination" aria-label="Organization user pages">
+      <span>{{ total() }} user{{ total() === 1 ? '' : 's' }}</span>
+      <div>
+        <button class="secondary-button" type="button" [disabled]="page() <= 1" (click)="changePage(page() - 1)">
+          Previous
+        </button>
+        <span aria-live="polite">Page {{ page() }} of {{ pageCount() }}</span>
+        <button
+          class="secondary-button"
+          type="button"
+          [disabled]="page() >= pageCount()"
+          (click)="changePage(page() + 1)"
+        >
+          Next
+        </button>
+      </div>
+    </nav>
+  }
 </section>

@@ -1,9 +1,4 @@
 <section class="auth-card registration-card" aria-labelledby="registration-title">
-  <a class="brand" routerLink="/login" aria-label="ProjectSphere sign in">
-    <span class="brand-mark" aria-hidden="true">P</span>
-    <span>ProjectSphere</span>
-  </a>
-
   @if (registrationSucceeded()) {
     <div class="success-state" role="status">
       <p class="eyebrow">REGISTRATION COMPLETE</p>
@@ -19,51 +14,54 @@
     </div>
 
     <form [formGroup]="registrationForm" (ngSubmit)="submit()" novalidate>
-      <app-form-field
-        inputId="organizationName"
-        label="Organization name"
-        [control]="registrationForm.controls.organizationName"
-        autocomplete="organization"
-        errorMessage="Enter an organization name (maximum 200 characters)."
-        [required]="true"
-      />
-      <app-form-field
-        inputId="adminName"
-        label="Administrator name"
-        [control]="registrationForm.controls.adminName"
-        autocomplete="name"
-        errorMessage="Enter your name (maximum 200 characters)."
-        [required]="true"
-      />
-      <app-form-field
-        inputId="email"
-        type="email"
-        label="Administrator email"
-        [control]="registrationForm.controls.email"
-        autocomplete="email"
-        placeholder="you@organization.com"
-        errorMessage="Enter a valid email address."
-        [required]="true"
-      />
-      <app-form-field
-        inputId="password"
-        type="password"
-        label="Password"
-        [control]="registrationForm.controls.password"
-        autocomplete="new-password"
-        errorMessage="Use a password between 12 and 72 characters."
-        [required]="true"
-      />
-      <app-form-field
-        inputId="passwordConfirmation"
-        type="password"
-        label="Confirm password"
-        [control]="registrationForm.controls.passwordConfirmation"
-        autocomplete="new-password"
-        errorMessage="Confirm your password."
-        [externalError]="passwordConfirmationError"
-        [required]="true"
-      />
+      <div class="registration-fields">
+        <app-form-field
+          inputId="organizationName"
+          label="Organization name"
+          [control]="registrationForm.controls.organizationName"
+          autocomplete="organization"
+          errorMessage="Enter an organization name (maximum 200 characters)."
+          [required]="true"
+        />
+        <app-form-field
+          inputId="adminName"
+          label="Administrator name"
+          [control]="registrationForm.controls.adminName"
+          autocomplete="name"
+          errorMessage="Enter your name (maximum 200 characters)."
+          [required]="true"
+        />
+        <app-form-field
+          class="registration-field-wide"
+          inputId="email"
+          type="email"
+          label="Administrator email"
+          [control]="registrationForm.controls.email"
+          autocomplete="email"
+          placeholder="you@organization.com"
+          errorMessage="Enter a valid email address."
+          [required]="true"
+        />
+        <app-form-field
+          inputId="password"
+          type="password"
+          label="Password"
+          [control]="registrationForm.controls.password"
+          autocomplete="new-password"
+          errorMessage="Use a password between 12 and 72 characters."
+          [required]="true"
+        />
+        <app-form-field
+          inputId="passwordConfirmation"
+          type="password"
+          label="Confirm password"
+          [control]="registrationForm.controls.passwordConfirmation"
+          autocomplete="new-password"
+          errorMessage="Confirm your password."
+          [externalError]="passwordConfirmationError"
+          [required]="true"
+        />
+      </div>
 
       @if (errorMessage()) {
         <p class="form-error" role="alert">{{ errorMessage() }}</p>

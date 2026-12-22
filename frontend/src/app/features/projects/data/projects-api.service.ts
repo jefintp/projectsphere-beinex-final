@@ -32,6 +32,9 @@ export class ProjectsApiService {
     if (query.status) {
       params = params.set('status', query.status);
     }
+    if (query.priority) {
+      params = params.set('priority', query.priority);
+    }
     return this.http.get<ProjectListResponse>(this.projectsUrl, { params });
   }
 

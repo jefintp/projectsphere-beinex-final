@@ -15,20 +15,28 @@ import (
 )
 
 type fakeRepository struct {
-	createTenantID uuid.UUID
-	createName     string
-	createEmail    string
-	createHash     string
-	createRole     string
-	createCalls    int
-	changeCalls    int
+	createTenantID  uuid.UUID
+	createName      string
+	createEmail     string
+	createHash      string
+	createRole      string
+	createCalls     int
+	changeCalls     int
+	deactivateCalls int
 }
 
 func (*fakeRepository) GetOrganization(context.Context, uuid.UUID) (*ent.Tenant, error) {
 	return nil, nil
 }
 
-func (*fakeRepository) UpdateOrganization(context.Context, uuid.UUID, string) (*ent.Tenant, error) {
+func (*fakeRepository) UpdateOrganization(
+	context.Context,
+	uuid.UUID,
+	string,
+	string,
+	string,
+	string,
+) (*ent.Tenant, error) {
 	return nil, nil
 }
 
@@ -71,7 +79,12 @@ func (r *fakeRepository) ChangeUserRole(
 	return nil, nil
 }
 
-func (*fakeRepository) DeactivateUser(context.Context, uuid.UUID, uuid.UUID) (*repository.ManagedUser, error) {
+func (r *fakeRepository) DeactivateUser(context.Context, uuid.UUID, uuid.UUID) (*repository.ManagedUser, error) {
+	r.deactivateCalls++
+	return nil, nil
+}
+
+func (*fakeRepository) ActivateUser(context.Context, uuid.UUID, uuid.UUID) (*repository.ManagedUser, error) {
 	return nil, nil
 }
 
@@ -158,5 +171,23 @@ func TestOrganizationAdminCannotChangeOwnRole(t *testing.T) {
 	}
 	if repo.changeCalls != 0 {
 		t.Fatal("repository was called for a self role change")
+	}
+}
+
+func TestOrganizationAdminCannotDeactivateOwnMembership(t *testing.T) {
+	repo := &fakeRepository{}
+	service := New(repo)
+	userID := uuid.New()
+	tenantID := uuid.New()
+	_, err := service.DeactivateUser(context.Background(), authdto.Principal{
+		UserID:   userID,
+		Role:     auth.RoleOrganizationAdmin,
+		TenantID: &tenantID,
+	}, userID)
+	if err != auth.ErrForbidden {
+		t.Fatalf("self deactivation error = %v, want forbidden", err)
+	}
+	if repo.deactivateCalls != 0 {
+		t.Fatal("repository was called for self deactivation")
 	}
 }

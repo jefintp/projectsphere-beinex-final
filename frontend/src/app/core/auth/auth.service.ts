@@ -6,6 +6,7 @@ import type {
   AuthResponse,
   AuthenticatedProfileResponse,
   AuthenticatedUser,
+  ChangePasswordRequest,
   LoginRequest,
   RegistrationRequest,
 } from './auth.models';
@@ -29,6 +30,10 @@ export class AuthService {
 
   register(request: RegistrationRequest): Observable<AuthenticatedProfileResponse> {
     return this.http.post<AuthenticatedProfileResponse>(`${this.apiBaseUrl}/api/v1/auth/register`, request);
+  }
+
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.patch<void>(`${this.apiBaseUrl}/api/v1/auth/password`, request);
   }
 
   logout(): Observable<void> {

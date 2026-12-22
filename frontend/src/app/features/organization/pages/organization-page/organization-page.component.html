@@ -1,17 +1,69 @@
 <section class="feature-page organization-page" aria-labelledby="organization-title">
-  <p class="eyebrow">ADMINISTRATION</p>
-  <h1 id="organization-title">Organization</h1>
+  <header>
+    <p class="eyebrow">ADMINISTRATION</p>
+    <h1 id="organization-title">Organization</h1>
+    <p class="page-description">Update your organization profile and review recent activity.</p>
+  </header>
 
-  @if (error()) {
-    <p class="notice notice-error" role="alert">{{ error() }}</p>
-  }
-  @if (loading()) {
-    <p aria-live="polite">Loading organization audit logs...</p>
-  } @else if (logs().length === 0) {
-    <p class="empty-state">No organization audit events.</p>
-  } @else {
-    <section aria-labelledby="audit-title">
+  <section class="profile-panel" aria-labelledby="profile-title">
+    <div>
+      <p class="eyebrow">ORGANIZATION PROFILE</p>
+      <h2 id="profile-title">Contact information</h2>
+    </div>
+    @if (profileError(); as message) {
+      <p class="notice notice-error" role="alert">{{ message }}</p>
+    }
+    @if (profileSuccess(); as message) {
+      <p class="notice notice-success" role="status">{{ message }}</p>
+    }
+    @if (profileLoading()) {
+      <p aria-live="polite">Loading organization profile…</p>
+    } @else {
+      <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+        <label>
+          <span>Organization name</span>
+          <input formControlName="name" autocomplete="organization" maxlength="200" />
+          @if (profileForm.controls.name.touched && profileForm.controls.name.invalid) {
+            <small>Enter an organization name of up to 200 characters.</small>
+          }
+        </label>
+        <label>
+          <span>Contact person</span>
+          <input formControlName="contact_name" autocomplete="name" maxlength="200" />
+        </label>
+        <label>
+          <span>Contact email</span>
+          <input formControlName="contact_email" type="email" autocomplete="email" maxlength="320" />
+          @if (profileForm.controls.contact_email.touched && profileForm.controls.contact_email.invalid) {
+            <small>Enter a valid contact email address.</small>
+          }
+        </label>
+        <label>
+          <span>Contact phone</span>
+          <input formControlName="contact_phone" type="tel" autocomplete="tel" maxlength="40" />
+        </label>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" [disabled]="profileSaving()">
+            {{ profileSaving() ? 'Saving…' : 'Save organization profile' }}
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+
+  <section class="audit-panel" aria-labelledby="audit-title">
+    <div>
+      <p class="eyebrow">AUDIT HISTORY</p>
       <h2 id="audit-title">Organization audit log</h2>
+    </div>
+    @if (logsError(); as message) {
+      <p class="notice notice-error" role="alert">{{ message }}</p>
+    }
+    @if (logsLoading()) {
+      <p aria-live="polite">Loading organization audit logs…</p>
+    } @else if (logs().length === 0) {
+      <p class="empty-state">No organization audit events.</p>
+    } @else {
       <div class="audit-list">
         @for (log of logs(); track log.id) {
           <article>
@@ -21,6 +73,6 @@
           </article>
         }
       </div>
-    </section>
-  }
+    }
+  </section>
 </section>

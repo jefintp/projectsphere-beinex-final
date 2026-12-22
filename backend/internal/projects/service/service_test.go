@@ -19,7 +19,9 @@ type fakeProjectRepository struct {
 	createTenantID uuid.UUID
 	createUserID   uuid.UUID
 	createStatus   string
+	createPriority string
 	listScope      authorization.ProjectScope
+	listFilters    repository.ProjectFilters
 	getCalls       int
 	addMemberCalls int
 	eligibleTenant uuid.UUID
@@ -33,6 +35,7 @@ func (r *fakeProjectRepository) CreateProject(
 	_ string,
 	_ string,
 	status string,
+	priority string,
 	_ *time.Time,
 	_ *time.Time,
 ) (*repository.ProjectRecord, error) {
@@ -40,17 +43,19 @@ func (r *fakeProjectRepository) CreateProject(
 	r.createTenantID = tenantID
 	r.createUserID = userID
 	r.createStatus = status
+	r.createPriority = priority
 	return &repository.ProjectRecord{Project: &ent.Project{
-		ID: uuid.New(), TenantID: tenantID, Name: "Project", Status: "PLANNED",
+		ID: uuid.New(), TenantID: tenantID, Name: "Project", Status: "PLANNED", Priority: "MEDIUM",
 	}}, nil
 }
 
 func (r *fakeProjectRepository) ListProjects(
 	_ context.Context,
 	scope authorization.ProjectScope,
-	_ repository.ProjectFilters,
+	filters repository.ProjectFilters,
 ) ([]*repository.ProjectRecord, int, error) {
 	r.listScope = scope
+	r.listFilters = filters
 	return []*repository.ProjectRecord{{Project: &ent.Project{
 		ID: uuid.New(), TenantID: scope.TenantID, Name: "Visible project", Status: "ACTIVE",
 	}}}, 1, nil
@@ -71,6 +76,7 @@ func (*fakeProjectRepository) UpdateProject(
 	context.Context,
 	uuid.UUID,
 	uuid.UUID,
+	string,
 	string,
 	string,
 	string,
@@ -152,6 +158,9 @@ func TestCreateProjectUsesAuthenticatedTenantAndCreator(t *testing.T) {
 	if repo.createStatus != dto.StatusPlanned {
 		t.Fatalf("default project status = %q, want %q", repo.createStatus, dto.StatusPlanned)
 	}
+	if repo.createPriority != dto.PriorityMedium {
+		t.Fatalf("default project priority = %q, want %q", repo.createPriority, dto.PriorityMedium)
+	}
 	if response.TenantID != tenantID {
 		t.Fatalf("response tenant = %s, want %s", response.TenantID, tenantID)
 	}
@@ -172,6 +181,35 @@ func TestTeamMemberCannotCreateProject(t *testing.T) {
 	}
 }
 
+func TestProjectManagementRoleMatrix(t *testing.T) {
+	tenantID := uuid.New()
+	tests := []struct {
+		name       string
+		role       string
+		withTenant bool
+		canManage  bool
+	}{
+		{name: "super admin is platform scoped", role: auth.RoleSuperAdmin, withTenant: true},
+		{name: "organization admin", role: auth.RoleOrganizationAdmin, withTenant: true, canManage: true},
+		{name: "project manager", role: auth.RoleProjectManager, withTenant: true, canManage: true},
+		{name: "team member", role: auth.RoleTeamMember, withTenant: true},
+		{name: "missing tenant", role: auth.RoleOrganizationAdmin},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			principal := authdto.Principal{Role: test.role}
+			if test.withTenant {
+				principal.TenantID = &tenantID
+			}
+			err := canManageProjects(principal)
+			if (err == nil) != test.canManage {
+				t.Fatalf("canManageProjects() error = %v, canManage = %t", err, test.canManage)
+			}
+		})
+	}
+}
+
 func TestTeamMemberProjectListUsesMembershipScope(t *testing.T) {
 	repo := &fakeProjectRepository{}
 	tenantID := uuid.New()
@@ -181,13 +219,16 @@ func TestTeamMemberProjectListUsesMembershipScope(t *testing.T) {
 	}})
 	response, err := service.ListProjects(context.Background(), authdto.Principal{
 		UserID: uuid.New(), Role: auth.RoleTeamMember, TenantID: &tenantID,
-	}, dto.ProjectListQuery{})
+	}, dto.ProjectListQuery{Priority: dto.PriorityHigh})
 	if err != nil {
 		t.Fatalf("ListProjects() error = %v", err)
 	}
 	if repo.listScope.TenantID != tenantID || repo.listScope.MembershipID == nil ||
 		*repo.listScope.MembershipID != membershipID {
 		t.Fatal("Team Member project listing was not scoped to the authenticated membership")
+	}
+	if repo.listFilters.Priority != dto.PriorityHigh {
+		t.Fatalf("project priority filter = %q, want %q", repo.listFilters.Priority, dto.PriorityHigh)
 	}
 	if len(response.Projects) != 1 {
 		t.Fatalf("listed %d projects, want 1", len(response.Projects))

@@ -4,18 +4,27 @@
 }
 
 .dashboard-layout {
+  background: var(--gradient-canvas);
   min-height: 100vh;
 }
 
 .topbar {
   align-items: center;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  background: var(--gradient-brand);
   display: flex;
   gap: var(--space-4);
   justify-content: space-between;
-  min-height: 4.5rem;
-  padding: 0 var(--space-8);
+  min-height: 4.25rem;
+  padding: 0 var(--space-6);
+}
+
+.topbar .brand {
+  color: var(--color-on-brand);
+}
+
+.topbar .brand-mark {
+  background: var(--color-on-brand);
+  color: var(--color-brand-strong);
 }
 
 .account {
@@ -34,7 +43,7 @@
 }
 
 .account-name {
-  color: var(--color-ink);
+  color: var(--color-on-brand);
   font-size: 0.9rem;
   font-weight: 650;
 }
@@ -45,6 +54,19 @@
   font-size: 0.72rem;
   letter-spacing: 0.07em;
   text-transform: uppercase;
+}
+
+.account-role {
+  color: var(--color-on-brand);
+}
+
+.account-organization {
+  color: var(--color-on-brand);
+  font-size: 0.78rem;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu-toggle {
@@ -64,8 +86,8 @@
 
 .workspace {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  min-height: calc(100vh - 4.5rem);
+  grid-template-columns: 13rem minmax(0, 1fr);
+  min-height: calc(100vh - 4.25rem);
 }
 
 .sidebar {
@@ -97,8 +119,8 @@
 
 .main-content {
   margin: 0 auto;
-  max-width: 90rem;
-  padding: clamp(var(--space-5), 3vw, var(--space-8));
+  max-width: 80rem;
+  padding: clamp(var(--space-4), 2vw, var(--space-6));
   width: 100%;
 }
 
@@ -144,6 +166,6 @@
   }
 
   .main-content {
-    padding: var(--space-5) var(--space-4);
+    padding: var(--space-4);
   }
 }

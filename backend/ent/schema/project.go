@@ -25,6 +25,7 @@ func (Project) Fields() []ent.Field {
 		field.Enum("status").
 			Values("PLANNED", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED").
 			Default("PLANNED"),
+		field.Enum("priority").Values("LOW", "MEDIUM", "HIGH", "URGENT").Default("MEDIUM"),
 		field.Time("start_date").Optional().Nillable().SchemaType(map[string]string{dialect.Postgres: "date"}),
 		field.Time("end_date").Optional().Nillable().SchemaType(map[string]string{dialect.Postgres: "date"}),
 	}
@@ -48,5 +49,6 @@ func (Project) Indexes() []ent.Index {
 		index.Fields("tenant_id", "id").Unique(),
 		index.Fields("tenant_id", "created_by_membership_id"),
 		index.Fields("tenant_id", "status", "updated_at"),
+		index.Fields("tenant_id", "priority", "updated_at"),
 	}
 }

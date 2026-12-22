@@ -22,6 +22,7 @@ type OrganizationService interface {
 	UpdateUser(ctx context.Context, principal authdto.Principal, userID uuid.UUID, request dto.UpdateUserRequest) (dto.UserResponse, error)
 	ChangeUserRole(ctx context.Context, principal authdto.Principal, userID uuid.UUID, request dto.ChangeUserRoleRequest) (dto.UserResponse, error)
 	DeactivateUser(ctx context.Context, principal authdto.Principal, userID uuid.UUID) (dto.UserResponse, error)
+	ActivateUser(ctx context.Context, principal authdto.Principal, userID uuid.UUID) (dto.UserResponse, error)
 }
 
 type Handler struct {
@@ -158,6 +159,23 @@ func (h *Handler) DeactivateUser(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"user": deactivatedUser})
+}
+
+func (h *Handler) ActivateUser(c *gin.Context) {
+	userID, ok := requestedUserID(c)
+	if !ok {
+		return
+	}
+	principal, ok := authenticatedPrincipal(c)
+	if !ok {
+		return
+	}
+	activatedUser, err := h.service.ActivateUser(c.Request.Context(), principal, userID)
+	if err != nil {
+		transport.WriteError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": activatedUser})
 }
 
 func authenticatedPrincipal(c *gin.Context) (authdto.Principal, bool) {

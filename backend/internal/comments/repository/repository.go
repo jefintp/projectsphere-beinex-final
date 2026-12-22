@@ -9,6 +9,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/google/uuid"
 	"projectsphere/backend/ent"
+	auditlogmodel "projectsphere/backend/ent/auditlog"
 	commentmodel "projectsphere/backend/ent/comment"
 	"projectsphere/backend/ent/membership"
 	notificationmodel "projectsphere/backend/ent/notification"
@@ -16,6 +17,7 @@ import (
 	taskmodel "projectsphere/backend/ent/task"
 	"projectsphere/backend/ent/tenant"
 	"projectsphere/backend/ent/user"
+	auditrepo "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth"
 	notificationrepo "projectsphere/backend/internal/notifications/repository"
 )
@@ -156,6 +158,12 @@ func (r *Repository) CreateComment(
 		return nil, err
 	}
 	result = commentRecord(created)
+	if err := auditrepo.RecordTenantEventTxForUser(
+		ctx, tx, tenantID, userID, "comment_created",
+		auditlogmodel.EntityTypeCOMMENT, created.ID,
+	); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit comment creation: %w", err)
 	}

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 type ButtonType = 'button' | 'submit' | 'reset';
-type ButtonVariant = 'primary' | 'secondary';
+type ButtonSize = 'default' | 'compact';
+type ButtonVariant = 'primary' | 'secondary' | 'on-brand';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -15,6 +16,7 @@ type ButtonVariant = 'primary' | 'secondary';
 export class ButtonComponent {
   readonly block = input(false);
   readonly disabled = input(false);
+  readonly size = input<ButtonSize>('default');
   readonly type = input<ButtonType>('button');
   readonly variant = input<ButtonVariant>('primary');
 }

@@ -27,6 +27,7 @@ backend/
     migrate/             Database migration command
   docs/
     projects-api.md      Project behavior, filters, and examples
+    roles-and-permissions.md Built-in roles and tenant user provisioning
     tasks-api.md         Task behavior, filters, and examples
   ent/
     schema/              Source-of-truth Ent schemas
@@ -117,6 +118,8 @@ expected tables, indexes, foreign keys, and named integrity constraints. Current
 - `004_task_creator_and_statuses.sql`
 - `005_comment_content_validation.sql`
 - `006_notification_event_resources.sql`
+- `007_tenant_contact.sql`
+- `008_project_priority.sql`
 
 The API does not automatically migrate the database. It fails startup if schema verification fails.
 Task attachment metadata and tenant/task/uploader foreign-key constraints are already part of the Ent schema and

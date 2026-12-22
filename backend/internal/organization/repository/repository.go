@@ -49,10 +49,23 @@ func (r *Repository) UpdateOrganization(
 	ctx context.Context,
 	tenantID uuid.UUID,
 	name string,
-) (*ent.Tenant, error) {
-	updated, err := r.client.Tenant.Update().
+	contactName string,
+	contactEmail string,
+	contactPhone string,
+) (result *ent.Tenant, err error) {
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin organization profile update: %w", err)
+	}
+	committed := false
+	defer rollbackUnlessCommitted(tx, &committed, &err, "organization profile update")()
+
+	updated, err := tx.Tenant.Update().
 		Where(tenant.IDEQ(tenantID), tenant.StatusEQ(tenant.StatusACTIVE)).
 		SetName(name).
+		SetContactName(contactName).
+		SetContactEmail(contactEmail).
+		SetContactPhone(contactPhone).
 		Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("update tenant organization: %w", err)
@@ -60,6 +73,18 @@ func (r *Repository) UpdateOrganization(
 	if updated != 1 {
 		return nil, auth.ErrNotFound
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "organization_updated",
+			auditlogmodel.EntityTypeTENANT, tenantID,
+		); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit organization profile update: %w", err)
+	}
+	committed = true
 	return r.GetOrganization(ctx, tenantID)
 }
 
@@ -235,6 +260,14 @@ func (r *Repository) UpdateUser(
 	if err != nil {
 		return nil, err
 	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "user_updated",
+			auditlogmodel.EntityTypeUSER, userID,
+		); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit organization user update: %w", err)
 	}
@@ -355,6 +388,60 @@ func (r *Repository) DeactivateUser(
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit organization user deactivation: %w", err)
+	}
+	committed = true
+	return result, nil
+}
+
+func (r *Repository) ActivateUser(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	userID uuid.UUID,
+) (result *ManagedUser, err error) {
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin organization user activation: %w", err)
+	}
+	committed := false
+	defer rollbackUnlessCommitted(tx, &committed, &err, "organization user activation")()
+
+	if err := requireActiveTenant(ctx, tx, tenantID); err != nil {
+		return nil, err
+	}
+	member, err := tx.Membership.Query().
+		Where(membership.TenantIDEQ(tenantID), membership.UserIDEQ(userID)).
+		WithUser().
+		WithRole().
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, auth.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find organization membership for activation: %w", err)
+	}
+	updatedMembership, err := tx.Membership.UpdateOneID(member.ID).
+		Where(membership.TenantIDEQ(tenantID)).
+		SetStatus(membership.StatusACTIVE).
+		Save(ctx)
+	if err != nil {
+		return nil, organizationWriteError(err)
+	}
+	updatedMembership.Edges.User = member.Edges.User
+	updatedMembership.Edges.Role = member.Edges.Role
+	result, err = managedUserFromMembership(updatedMembership)
+	if err != nil {
+		return nil, err
+	}
+	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
+		if err := auditrepo.RecordTenantEventTxForUser(
+			ctx, tx, tenantID, actorUserID, "user_activated",
+			auditlogmodel.EntityTypeUSER, userID,
+		); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit organization user activation: %w", err)
 	}
 	committed = true
 	return result, nil

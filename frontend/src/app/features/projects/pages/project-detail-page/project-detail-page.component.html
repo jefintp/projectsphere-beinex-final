@@ -39,6 +39,10 @@
         <strong>{{ currentProject.end_date ? (currentProject.end_date | date: 'mediumDate') : 'Not set' }}</strong>
       </article>
       <article class="overview-card">
+        <span>Priority</span>
+        <strong>{{ currentProject.priority.toLowerCase() }}</strong>
+      </article>
+      <article class="overview-card">
         <span>Project manager{{ (currentProject.project_managers?.length ?? 0) === 1 ? '' : 's' }}</span>
         @if (currentProject.project_managers?.length) {
           @for (manager of currentProject.project_managers; track manager.id) {

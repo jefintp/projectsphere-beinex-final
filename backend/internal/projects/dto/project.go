@@ -22,16 +22,24 @@ const (
 	StatusArchived  = "ARCHIVED"
 )
 
+const (
+	PriorityLow    = "LOW"
+	PriorityMedium = "MEDIUM"
+	PriorityHigh   = "HIGH"
+	PriorityUrgent = "URGENT"
+)
+
 type CreateProjectRequest struct {
 	Name        string  `json:"name"`
 	Description string  `json:"description"`
 	Status      string  `json:"status,omitempty"`
+	Priority    string  `json:"priority,omitempty"`
 	StartDate   *string `json:"start_date,omitempty"`
 	EndDate     *string `json:"end_date,omitempty"`
 }
 
 func (r CreateProjectRequest) Validate() error {
-	if err := validateProjectFields(r.Name, r.Description, r.Status, r.StartDate, r.EndDate, true); err != nil {
+	if err := validateProjectFields(r.Name, r.Description, r.Status, r.Priority, r.StartDate, r.EndDate, true); err != nil {
 		return err
 	}
 	return nil
@@ -41,17 +49,19 @@ type UpdateProjectRequest struct {
 	Name        string  `json:"name"`
 	Description string  `json:"description"`
 	Status      string  `json:"status"`
+	Priority    string  `json:"priority"`
 	StartDate   *string `json:"start_date,omitempty"`
 	EndDate     *string `json:"end_date,omitempty"`
 }
 
 func (r UpdateProjectRequest) Validate() error {
-	return validateProjectFields(r.Name, r.Description, r.Status, r.StartDate, r.EndDate, false)
+	return validateProjectFields(r.Name, r.Description, r.Status, r.Priority, r.StartDate, r.EndDate, false)
 }
 
 type ProjectListQuery struct {
 	Search    string
 	Status    string
+	Priority  string
 	SortBy    string
 	SortOrder string
 	Page      int
@@ -65,8 +75,11 @@ func (q ProjectListQuery) Validate() error {
 	if q.Status != "" && !validStatus(q.Status) {
 		return errors.New("status is not supported")
 	}
+	if q.Priority != "" && !validPriority(q.Priority) {
+		return errors.New("priority is not supported")
+	}
 	switch q.SortBy {
-	case "name", "created_at", "updated_at", "start_date":
+	case "name", "created_at", "updated_at", "start_date", "priority":
 	default:
 		return errors.New("sort_by is not supported")
 	}
@@ -85,6 +98,7 @@ type ProjectResponse struct {
 	Name            string        `json:"name"`
 	Description     string        `json:"description"`
 	Status          string        `json:"status"`
+	Priority        string        `json:"priority"`
 	StartDate       *string       `json:"start_date,omitempty"`
 	EndDate         *string       `json:"end_date,omitempty"`
 	ProjectManagers []UserSummary `json:"project_managers,omitempty"`
@@ -188,6 +202,7 @@ func validateProjectFields(
 	name string,
 	description string,
 	status string,
+	priority string,
 	startDate *string,
 	endDate *string,
 	allowDefaultStatus bool,
@@ -204,6 +219,12 @@ func validateProjectFields(
 	if !validStatus(status) {
 		return errors.New("status is not supported")
 	}
+	if priority == "" && allowDefaultStatus {
+		priority = PriorityMedium
+	}
+	if !validPriority(priority) {
+		return errors.New("priority is not supported")
+	}
 	start, err := ParseDate(startDate)
 	if err != nil {
 		return err
@@ -216,6 +237,15 @@ func validateProjectFields(
 		return errors.New("end_date cannot be before start_date")
 	}
 	return nil
+}
+
+func validPriority(priority string) bool {
+	switch priority {
+	case PriorityLow, PriorityMedium, PriorityHigh, PriorityUrgent:
+		return true
+	default:
+		return false
+	}
 }
 
 func validStatus(status string) bool {

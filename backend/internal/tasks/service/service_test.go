@@ -211,6 +211,35 @@ func TestTeamMemberCannotCreateTask(t *testing.T) {
 	}
 }
 
+func TestTaskManagementRoleMatrix(t *testing.T) {
+	tenantID := uuid.New()
+	tests := []struct {
+		name       string
+		role       string
+		withTenant bool
+		canManage  bool
+	}{
+		{name: "super admin is platform scoped", role: auth.RoleSuperAdmin, withTenant: true},
+		{name: "organization admin", role: auth.RoleOrganizationAdmin, withTenant: true, canManage: true},
+		{name: "project manager", role: auth.RoleProjectManager, withTenant: true, canManage: true},
+		{name: "team member", role: auth.RoleTeamMember, withTenant: true},
+		{name: "missing tenant", role: auth.RoleProjectManager},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			principal := authdto.Principal{Role: test.role}
+			if test.withTenant {
+				principal.TenantID = &tenantID
+			}
+			err := canManageTasks(principal)
+			if (err == nil) != test.canManage {
+				t.Fatalf("canManageTasks() error = %v, canManage = %t", err, test.canManage)
+			}
+		})
+	}
+}
+
 func TestTeamMemberCanMoveAssignedTaskToReview(t *testing.T) {
 	tenantID, membershipID, taskID := uuid.New(), uuid.New(), uuid.New()
 	repo := &fakeTaskRepository{record: &repository.TaskRecord{Task: &ent.Task{

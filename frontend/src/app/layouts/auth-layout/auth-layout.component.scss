@@ -1,8 +1,205 @@
-.auth-layout {
+:host {
   align-items: center;
-  background: radial-gradient(ellipse at 12% 10%, var(--color-brand-glow), transparent 34rem), var(--color-canvas);
+  background: radial-gradient(ellipse at 12% 10%, var(--color-brand-glow), transparent 34rem), var(--gradient-canvas);
   display: grid;
   justify-items: center;
   min-height: 100vh;
-  padding: var(--space-6);
+  padding: clamp(var(--space-4), 4vw, var(--space-8));
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  min-height: 33rem;
+  max-width: 56rem;
+  overflow: hidden;
+  width: 100%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.5rem;
+  box-shadow: var(--shadow-panel);
+}
+
+.auth-layout > router-outlet {
+  display: none;
+}
+
+.auth-story {
+  background: var(--gradient-brand);
+  color: var(--color-on-brand);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: clamp(var(--space-4), 2vw, var(--space-6));
+  position: relative;
+}
+
+.auth-story::before,
+.auth-story::after {
+  border: 1px solid var(--color-brand-soft);
+  border-radius: 50%;
+  content: '';
+  opacity: 0.24;
+  pointer-events: none;
+  position: absolute;
+}
+
+.auth-story::before {
+  height: 22rem;
+  right: -11rem;
+  top: -9rem;
+  width: 22rem;
+}
+
+.auth-story::after {
+  bottom: -14rem;
+  height: 28rem;
+  right: -8rem;
+  width: 28rem;
+}
+
+.auth-story-brand,
+.auth-story-main,
+.auth-story-benefits,
+.auth-story-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-story-brand {
+  align-items: center;
+  display: inline-flex;
+  font-size: 1.08rem;
+  font-weight: 750;
+  gap: var(--space-3);
+}
+
+.auth-story-mark {
+  align-items: center;
+  background: var(--color-on-brand);
+  border-radius: var(--radius-md);
+  color: var(--color-brand-strong);
+  display: inline-flex;
+  font-size: 1rem;
+  height: 2.5rem;
+  justify-content: center;
+  width: 2.5rem;
+}
+
+.auth-story-main {
+  margin: var(--space-6) 0;
+  max-width: 30rem;
+}
+
+.auth-story-eyebrow {
+  color: var(--color-brand-soft);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  margin: 0 0 var(--space-4);
+}
+
+.auth-story-main h2 {
+  font-size: clamp(1.6rem, 2.4vw, 2rem);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  margin: 0;
+  max-width: 12ch;
+}
+
+.auth-story-description {
+  color: var(--color-brand-soft);
+  font-size: 1rem;
+  line-height: 1.7;
+  margin: var(--space-4) 0 0;
+  max-width: 34ch;
+}
+
+.auth-story-benefits {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.auth-story-benefits li {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--space-3);
+}
+
+.auth-story-number {
+  align-items: center;
+  background: var(--color-brand-soft);
+  border-radius: var(--radius-sm);
+  color: var(--color-brand-strong);
+  display: inline-flex;
+  flex: 0 0 2.25rem;
+  font-size: 0.68rem;
+  font-weight: 750;
+  height: 2.25rem;
+  justify-content: center;
+}
+
+.auth-story-benefits li > span:last-child {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.auth-story-benefits strong {
+  font-size: 0.9rem;
+}
+
+.auth-story-benefits small,
+.auth-story-footer {
+  color: var(--color-brand-soft);
+  line-height: 1.55;
+}
+
+.auth-story-benefits small {
+  font-size: 0.8rem;
+}
+
+.auth-story-footer {
+  border-top: 1px solid var(--color-focus-ring);
+  font-size: 0.76rem;
+  margin: var(--space-7) 0 0;
+  padding-top: var(--space-4);
+}
+
+@media (max-width: 720px) {
+  :host {
+    align-items: start;
+    padding: var(--space-3);
+  }
+
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .auth-story {
+    gap: var(--space-4);
+    padding: var(--space-6);
+  }
+
+  .auth-story-main {
+    margin: var(--space-5) 0 0;
+  }
+
+  .auth-story-main h2 {
+    font-size: clamp(1.7rem, 7vw, 2.3rem);
+    max-width: 18ch;
+  }
+
+  .auth-story-description {
+    margin-top: var(--space-2);
+  }
+
+  .auth-story-benefits,
+  .auth-story-footer {
+    display: none;
+  }
 }

@@ -26,6 +26,11 @@ const navigation: readonly NavigationItem[] = [
   { label: 'Organization', path: '/organization', roles: ['ORGANIZATION_ADMIN'] },
   { label: 'Users', path: '/users', roles: ['ORGANIZATION_ADMIN'] },
   { label: 'Notifications', path: '/notifications', roles: ['ORGANIZATION_ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'] },
+  {
+    label: 'Change password',
+    path: '/account/password',
+    roles: ['SUPER_ADMIN', 'ORGANIZATION_ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'],
+  },
   { label: 'Platform admin', path: '/admin', roles: ['SUPER_ADMIN'] },
 ];
 
