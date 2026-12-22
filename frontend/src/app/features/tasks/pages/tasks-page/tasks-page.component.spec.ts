@@ -117,4 +117,60 @@ describe('TasksPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No tasks found');
   });
+
+  it('constrains due-date calendars and rejects an inverted due-date range', () => {
+    const fixture = TestBed.createComponent(TasksPageComponent);
+    fixture.detectChanges();
+
+    http
+      .expectOne((request) => request.url === 'http://localhost:8080/api/v1/projects')
+      .flush({
+        projects: [],
+        page: 1,
+        page_size: 100,
+        total: 0,
+      });
+    http
+      .expectOne((request) => request.url === 'http://localhost:8080/api/v1/tasks')
+      .flush({
+        tasks: [],
+        page: 1,
+        page_size: 10,
+        total: 0,
+      });
+
+    const [dueAfter, dueBefore] = fixture.nativeElement.querySelectorAll(
+      'input[type="date"]',
+    ) as NodeListOf<HTMLInputElement>;
+    dueAfter.value = '2026-07-15';
+    dueAfter.dispatchEvent(new Event('input'));
+    dueBefore.value = '2026-07-15';
+    dueBefore.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(dueAfter.getAttribute('max')).toBe('2026-07-15');
+    expect(dueBefore.getAttribute('min')).toBe('2026-07-15');
+    (fixture.nativeElement.querySelector('.apply-button') as HTMLButtonElement).click();
+    http
+      .expectOne(
+        (request) =>
+          request.url === 'http://localhost:8080/api/v1/tasks' &&
+          request.params.get('due_after') === '2026-07-15' &&
+          request.params.get('due_before') === '2026-07-15',
+      )
+      .flush({ tasks: [], page: 1, page_size: 10, total: 0 });
+
+    dueAfter.value = '2026-07-16';
+    dueAfter.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(dueAfter.getAttribute('max')).toBe('2026-07-15');
+    expect(dueBefore.getAttribute('min')).toBe('2026-07-16');
+
+    (fixture.nativeElement.querySelector('.apply-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'The “due on or after” date must not be after the “due on or before” date.',
+    );
+    http.expectNone((request) => request.url === 'http://localhost:8080/api/v1/tasks');
+  });
 });

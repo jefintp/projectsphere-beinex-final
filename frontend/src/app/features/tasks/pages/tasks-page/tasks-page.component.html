@@ -68,11 +68,11 @@
     }
     <label>
       <span>Due on or after</span>
-      <input formControlName="due_after" type="date" />
+      <input formControlName="due_after" type="date" [attr.max]="filters.controls.due_before.value || null" />
     </label>
     <label>
       <span>Due on or before</span>
-      <input formControlName="due_before" type="date" />
+      <input formControlName="due_before" type="date" [attr.min]="filters.controls.due_after.value || null" />
     </label>
     <label>
       <span>Sort by</span>

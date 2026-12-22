@@ -15,8 +15,10 @@ import { ProjectsApiService } from '../../data/projects-api.service';
 import type { ProjectPriority, ProjectRequest, ProjectStatus } from '../../models/project.models';
 
 const dateRangeValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
-  const startDate = control.get('start_date')?.value as string | undefined;
-  const endDate = control.get('end_date')?.value as string | undefined;
+  const startDateValue: unknown = control.get('start_date')?.value;
+  const endDateValue: unknown = control.get('end_date')?.value;
+  const startDate = typeof startDateValue === 'string' ? startDateValue : '';
+  const endDate = typeof endDateValue === 'string' ? endDateValue : '';
   return startDate && endDate && endDate < startDate ? { invalidDateRange: true } : null;
 };
 

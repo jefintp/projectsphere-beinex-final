@@ -19,6 +19,21 @@ func TestCreateProjectRequestValidatesDateOrderAndFormat(t *testing.T) {
 	if err := request.Validate(); err != nil {
 		t.Fatalf("valid project request was rejected: %v", err)
 	}
+
+	update := UpdateProjectRequest{
+		Name: "Migration", Status: StatusPlanned, Priority: PriorityMedium,
+		StartDate: &start, EndDate: &end,
+	}
+	earlierEnd := "2026-03-09"
+	update.EndDate = &earlierEnd
+	if err := update.Validate(); err == nil {
+		t.Fatal("update with end date before start date was accepted")
+	}
+
+	update.EndDate = &start
+	if err := update.Validate(); err != nil {
+		t.Fatalf("update with matching start and end dates was rejected: %v", err)
+	}
 }
 
 func TestProjectListQueryRejectsUnsupportedSortingAndPagination(t *testing.T) {

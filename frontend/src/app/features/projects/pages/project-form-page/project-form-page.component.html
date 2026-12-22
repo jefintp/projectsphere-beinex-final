@@ -53,11 +53,11 @@
       <div class="date-fields">
         <label>
           <span>Start date</span>
-          <input formControlName="start_date" type="date" />
+          <input formControlName="start_date" type="date" [attr.max]="projectForm.controls.end_date.value || null" />
         </label>
         <label>
           <span>End date</span>
-          <input formControlName="end_date" type="date" />
+          <input formControlName="end_date" type="date" [attr.min]="projectForm.controls.start_date.value || null" />
         </label>
       </div>
       @if (projectForm.hasError('invalidDateRange') && projectForm.touched) {
