@@ -21,6 +21,7 @@ import (
 	auditAPI "projectsphere/backend/internal/audit"
 	"projectsphere/backend/internal/auth/authorization"
 	"projectsphere/backend/internal/auth/handler"
+	"projectsphere/backend/internal/auth/middleware"
 	"projectsphere/backend/internal/auth/repository"
 	"projectsphere/backend/internal/auth/routes"
 	"projectsphere/backend/internal/auth/service"
@@ -133,6 +134,7 @@ func run() (runErr error) {
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
+	router.Use(middleware.CORS())
 	router.Use(gin.Recovery())
 	health.Register(router, db)
 	openapi.Register(router)

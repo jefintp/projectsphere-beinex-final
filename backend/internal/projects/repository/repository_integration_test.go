@@ -189,7 +189,7 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	if added.User.ID != userA.ID {
 		t.Fatalf("added member user = %s, want %s", added.User.ID, userA.ID)
 	}
-	if _, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userA.ID); !errors.Is(err, auth.ErrConflict) {
+	if _, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userA.ID); !errors.Is(err, auth.ErrProjectMemberConflict) {
 		t.Fatalf("duplicate project member error = %v, want conflict", err)
 	}
 	if err := repository.RemoveMember(ctx, tenantA.ID, created.Project.ID, userA.ID); err != nil {
