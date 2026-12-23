@@ -3,13 +3,13 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { debounceTime, finalize } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { ProjectsApiService } from '../../../projects/data/projects-api.service';
 import type { Project, ProjectListQuery, ProjectMember } from '../../../projects/models/project.models';
 import { TaskApiService } from '../../data/task-api.service';
-import type { Task, TaskListQuery, TaskPriority, TaskSortField, TaskStatus } from '../../models/task.models';
+import type { Task, TaskListQuery, TaskPriority, TaskStatus } from '../../models/task.models';
 
 const dueDateRangeValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const dueAfterValue: unknown = control.get('due_after')?.value;
@@ -18,6 +18,23 @@ const dueDateRangeValidator: ValidatorFn = (control: AbstractControl): Validatio
   const dueBefore = typeof dueBeforeValue === 'string' ? dueBeforeValue : '';
   return dueAfter && dueBefore && dueAfter > dueBefore ? { invalidDueDateRange: true } : null;
 };
+
+const taskSortOptions = {
+  'updated-desc': { sort_by: 'updated_at', sort_order: 'desc' },
+  'updated-asc': { sort_by: 'updated_at', sort_order: 'asc' },
+  'due-desc': { sort_by: 'due_date', sort_order: 'desc' },
+  'due-asc': { sort_by: 'due_date', sort_order: 'asc' },
+  'title-asc': { sort_by: 'title', sort_order: 'asc' },
+  'title-desc': { sort_by: 'title', sort_order: 'desc' },
+  'created-desc': { sort_by: 'created_at', sort_order: 'desc' },
+  'created-asc': { sort_by: 'created_at', sort_order: 'asc' },
+  'status-asc': { sort_by: 'status', sort_order: 'asc' },
+  'status-desc': { sort_by: 'status', sort_order: 'desc' },
+  'priority-desc': { sort_by: 'priority', sort_order: 'desc' },
+  'priority-asc': { sort_by: 'priority', sort_order: 'asc' },
+} as const satisfies Record<string, Pick<TaskListQuery, 'sort_by' | 'sort_order'>>;
+
+type TaskSortOption = keyof typeof taskSortOptions;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,8 +78,7 @@ export class TasksPageComponent {
       assigned_user_id: [''],
       due_after: [''],
       due_before: [''],
-      sort_by: ['updated_at'],
-      sort_order: ['desc'],
+      sort: this.formBuilder.nonNullable.control<TaskSortOption>('updated-desc'),
     },
     { validators: dueDateRangeValidator },
   );
@@ -73,14 +89,13 @@ export class TasksPageComponent {
     }
     this.loadProjects();
     this.loadTasks();
-  }
-
-  search(): void {
-    if (this.filters.invalid) {
-      this.filters.markAllAsTouched();
-      return;
-    }
-    this.loadTasks(1);
+    this.filters.valueChanges.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.filters.valid) {
+        this.loadTasks(1);
+      } else {
+        this.filters.markAllAsTouched();
+      }
+    });
   }
 
   onProjectFilterChange(): void {
@@ -99,6 +114,7 @@ export class TasksPageComponent {
       return;
     }
     const values = this.filters.getRawValue();
+    const sort = taskSortOptions[values.sort];
     const query: TaskListQuery = {
       q: values.q.trim() || undefined,
       project_id: values.project_id || undefined,
@@ -107,8 +123,8 @@ export class TasksPageComponent {
       assigned_user_id: values.assigned_user_id || undefined,
       due_after: values.due_after || undefined,
       due_before: values.due_before || undefined,
-      sort_by: values.sort_by as TaskSortField,
-      sort_order: values.sort_order as TaskListQuery['sort_order'],
+      sort_by: sort.sort_by,
+      sort_order: sort.sort_order,
       page,
       page_size: this.pageSize,
     };
@@ -134,6 +150,26 @@ export class TasksPageComponent {
     if (page >= 1 && page <= this.pageCount() && page !== this.page()) {
       this.loadTasks(page);
     }
+  }
+
+  hasActiveFilters(): boolean {
+    const { q, project_id, status, priority, assigned_user_id, due_after, due_before } = this.filters.getRawValue();
+    return Boolean(q.trim() || project_id || status || priority || assigned_user_id || due_after || due_before);
+  }
+
+  clearFilters(): void {
+    this.assignees.set([]);
+    this.assigneesError.set(null);
+    this.filters.reset({
+      q: '',
+      project_id: '',
+      status: '',
+      priority: '',
+      assigned_user_id: '',
+      due_after: '',
+      due_before: '',
+      sort: 'updated-desc',
+    });
   }
 
   taskStatusLabel(status: TaskStatus): string {

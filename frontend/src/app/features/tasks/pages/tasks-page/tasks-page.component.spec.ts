@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -11,8 +11,15 @@ import { TasksPageComponent } from './tasks-page.component';
 
 describe('TasksPageComponent', () => {
   let http: HttpTestingController;
+  let currentUser: WritableSignal<AuthenticatedUser | null>;
 
   beforeEach(async () => {
+    currentUser = signal<AuthenticatedUser | null>({
+      id: 'member-1',
+      name: 'Team Member',
+      email: 'member@example.com',
+      role: 'TEAM_MEMBER',
+    });
     await TestBed.configureTestingModule({
       imports: [TasksPageComponent],
       providers: [
@@ -23,12 +30,7 @@ describe('TasksPageComponent', () => {
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal<AuthenticatedUser | null>({
-              id: 'member-1',
-              name: 'Team Member',
-              email: 'member@example.com',
-              role: 'TEAM_MEMBER',
-            }),
+            currentUser,
           },
         },
       ],
@@ -38,7 +40,7 @@ describe('TasksPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('shows assigned work and applies search and due-date filters without exposing manager controls', () => {
+  it('shows assigned work and automatically filters without exposing manager controls', async () => {
     const fixture = TestBed.createComponent(TasksPageComponent);
     fixture.detectChanges();
 
@@ -87,8 +89,11 @@ describe('TasksPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Review onboarding');
+    expect(fixture.nativeElement.textContent).not.toContain('Check the flow.');
     expect(fixture.nativeElement.textContent).toContain('Website refresh');
     expect(fixture.nativeElement.textContent).not.toContain('Create task');
+    expect(fixture.nativeElement.querySelector('.row-actions [aria-label="View Review onboarding"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.row-actions [aria-label="Edit Review onboarding"]')).toBeNull();
     const filterLabels = Array.from(
       fixture.nativeElement.querySelectorAll('.filter-panel label') as NodeListOf<HTMLLabelElement>,
     ).map((label) => label.textContent?.trim());
@@ -102,23 +107,29 @@ describe('TasksPageComponent', () => {
     dueDates[0].dispatchEvent(new Event('input'));
     dueDates[1].value = '2026-07-31';
     dueDates[1].dispatchEvent(new Event('input'));
+    const sort = fixture.nativeElement.querySelector('select[formControlName="sort"]') as HTMLSelectElement;
+    sort.value = 'due-asc';
+    sort.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('.apply-button') as HTMLButtonElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 300));
     fixture.detectChanges();
     const filteredRequest = http.expectOne(
       (request) =>
         request.url === 'http://localhost:8080/api/v1/tasks' &&
         request.params.get('q') === 'onboarding' &&
         request.params.get('due_after') === '2026-07-01' &&
-        request.params.get('due_before') === '2026-07-31',
+        request.params.get('due_before') === '2026-07-31' &&
+        request.params.get('sort_by') === 'due_date' &&
+        request.params.get('sort_order') === 'asc',
     );
     filteredRequest.flush({ tasks: [], page: 1, page_size: 10, total: 0 });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No tasks found');
+    expect(fixture.nativeElement.textContent).toContain('Clear filters');
   });
 
-  it('constrains due-date calendars and rejects an inverted due-date range', () => {
+  it('constrains due-date calendars and rejects an inverted due-date range', async () => {
     const fixture = TestBed.createComponent(TasksPageComponent);
     fixture.detectChanges();
 
@@ -150,7 +161,7 @@ describe('TasksPageComponent', () => {
 
     expect(dueAfter.getAttribute('max')).toBe('2026-07-15');
     expect(dueBefore.getAttribute('min')).toBe('2026-07-15');
-    (fixture.nativeElement.querySelector('.apply-button') as HTMLButtonElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 300));
     http
       .expectOne(
         (request) =>
@@ -166,11 +177,58 @@ describe('TasksPageComponent', () => {
     expect(dueAfter.getAttribute('max')).toBe('2026-07-15');
     expect(dueBefore.getAttribute('min')).toBe('2026-07-16');
 
-    (fixture.nativeElement.querySelector('.apply-button') as HTMLButtonElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 300));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain(
       'The “due on or after” date must not be after the “due on or before” date.',
     );
     http.expectNone((request) => request.url === 'http://localhost:8080/api/v1/tasks');
+  });
+
+  it('shows accessible icon actions to Organization Admins', () => {
+    currentUser.set({
+      id: 'admin-1',
+      name: 'Organization Admin',
+      email: 'admin@example.com',
+      role: 'ORGANIZATION_ADMIN',
+    });
+    const fixture = TestBed.createComponent(TasksPageComponent);
+    fixture.detectChanges();
+
+    http
+      .expectOne((request) => request.url === 'http://localhost:8080/api/v1/projects')
+      .flush({ projects: [], page: 1, page_size: 100, total: 0 });
+    http
+      .expectOne((request) => request.url === 'http://localhost:8080/api/v1/tasks')
+      .flush({
+        tasks: [
+          {
+            id: 'task-1',
+            tenant_id: 'tenant-1',
+            project_id: 'project-1',
+            title: 'Review onboarding',
+            description: 'Check the flow.',
+            status: 'IN_PROGRESS',
+            priority: 'HIGH',
+            assigned_user_id: null,
+            created_at: '2026-07-01T10:00:00Z',
+            updated_at: '2026-07-02T10:00:00Z',
+          },
+        ],
+        page: 1,
+        page_size: 10,
+        total: 1,
+      });
+    fixture.detectChanges();
+
+    const actions = Array.from(
+      fixture.nativeElement.querySelectorAll('.row-actions a, .row-actions button'),
+    ) as HTMLElement[];
+    expect(actions.map((action) => action.getAttribute('aria-label'))).toEqual([
+      'View Review onboarding',
+      'Edit Review onboarding',
+    ]);
+    expect(fixture.nativeElement.querySelectorAll('.row-actions svg')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('.row-actions')?.textContent?.trim()).toBe('');
   });
 });

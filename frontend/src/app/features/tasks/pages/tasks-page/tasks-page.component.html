@@ -1,7 +1,6 @@
 <section class="tasks-page" aria-labelledby="tasks-title">
   <header class="page-header">
     <div>
-      <p class="eyebrow">WORKSPACE</p>
       <h1 id="tasks-title">Tasks</h1>
       <p class="page-description">Search, filter, and track work across your permitted projects.</p>
     </div>
@@ -14,13 +13,13 @@
     <p class="task-state-message task-state-success" role="status">{{ message }}</p>
   }
 
-  <form class="filter-panel" [formGroup]="filters" (ngSubmit)="search()" novalidate>
+  <div class="filter-panel" [formGroup]="filters">
     <label class="search-field">
-      <span>Search tasks</span>
+      <span class="visually-hidden">Search tasks</span>
       <input formControlName="q" type="search" placeholder="Search title or description" />
     </label>
     <label>
-      <span>Project</span>
+      <span class="visually-hidden">Project</span>
       <select formControlName="project_id" (change)="onProjectFilterChange()">
         <option value="">All permitted projects</option>
         @for (project of projects(); track project.id) {
@@ -32,7 +31,7 @@
       }
     </label>
     <label>
-      <span>Status</span>
+      <span class="visually-hidden">Status</span>
       <select formControlName="status">
         <option value="">All statuses</option>
         <option value="TODO">To do</option>
@@ -43,7 +42,7 @@
       </select>
     </label>
     <label>
-      <span>Priority</span>
+      <span class="visually-hidden">Priority</span>
       <select formControlName="priority">
         <option value="">All priorities</option>
         <option value="LOW">Low</option>
@@ -54,7 +53,7 @@
     </label>
     @if (canManage()) {
       <label>
-        <span>Assignee</span>
+        <span class="visually-hidden">Assignee</span>
         <select formControlName="assigned_user_id">
           <option value="">All assignees</option>
           @for (member of assignees(); track member.user.id) {
@@ -67,32 +66,30 @@
       </label>
     }
     <label>
-      <span>Due on or after</span>
+      <span class="visually-hidden">Due on or after</span>
       <input formControlName="due_after" type="date" [attr.max]="filters.controls.due_before.value || null" />
     </label>
     <label>
-      <span>Due on or before</span>
+      <span class="visually-hidden">Due on or before</span>
       <input formControlName="due_before" type="date" [attr.min]="filters.controls.due_after.value || null" />
     </label>
     <label>
-      <span>Sort by</span>
-      <select formControlName="sort_by">
-        <option value="updated_at">Recently updated</option>
-        <option value="due_date">Due date</option>
-        <option value="title">Title</option>
-        <option value="created_at">Date created</option>
-        <option value="status">Status</option>
-        <option value="priority">Priority</option>
+      <span class="visually-hidden">Sort tasks</span>
+      <select formControlName="sort">
+        <option value="updated-desc">Newest updates first</option>
+        <option value="updated-asc">Oldest updates first</option>
+        <option value="due-desc">Latest due date first</option>
+        <option value="due-asc">Earliest due date first</option>
+        <option value="title-asc">Title A–Z</option>
+        <option value="title-desc">Title Z–A</option>
+        <option value="created-desc">Newest tasks first</option>
+        <option value="created-asc">Oldest tasks first</option>
+        <option value="status-asc">Status A–Z</option>
+        <option value="status-desc">Status Z–A</option>
+        <option value="priority-desc">Priority descending</option>
+        <option value="priority-asc">Priority ascending</option>
       </select>
     </label>
-    <label>
-      <span>Order</span>
-      <select formControlName="sort_order">
-        <option value="desc">Descending</option>
-        <option value="asc">Ascending</option>
-      </select>
-    </label>
-    <button class="secondary-button apply-button" type="submit" [disabled]="loading()">Apply filters</button>
     @if (filters.hasError('invalidDueDateRange') && filters.touched) {
       <p class="field-error" role="alert">The “due on or after” date must not be after the “due on or before” date.</p>
     }
@@ -102,7 +99,7 @@
     @if (assigneesError(); as message) {
       <p class="inline-error" role="alert">{{ message }}</p>
     }
-  </form>
+  </div>
 
   @if (loading()) {
     <p class="task-state-message" aria-live="polite">Loading tasks...</p>
@@ -113,10 +110,16 @@
     </div>
   } @else if (tasks().length === 0) {
     <div class="empty-panel">
-      <h2>No tasks found</h2>
-      <p>Try another search or filter. Tasks you can access will appear here.</p>
-      @if (canManage()) {
-        <a class="primary-link" routerLink="/tasks/new">Create a task</a>
+      @if (hasActiveFilters()) {
+        <h2>No tasks found</h2>
+        <p>Try changing your search or filters.</p>
+        <button class="secondary-button" type="button" (click)="clearFilters()">Clear filters</button>
+      } @else {
+        <h2>No tasks available</h2>
+        <p>Tasks you can access will appear here.</p>
+        @if (canManage()) {
+          <a class="primary-link" routerLink="/tasks/new">Create your first task</a>
+        }
       }
     </div>
   } @else {
@@ -138,7 +141,6 @@
             <tr>
               <td>
                 <a class="task-name" [routerLink]="['/tasks', task.id]">{{ task.title }}</a>
-                <p class="task-description">{{ task.description || 'No description provided.' }}</p>
               </td>
               <td>{{ projectName(task.project_id) }}</td>
               <td>
@@ -157,9 +159,29 @@
               <td>{{ task.assigned_user?.name || 'Unassigned' }}</td>
               <td>{{ task.due_date ? (task.due_date | date: 'mediumDate') : 'Not set' }}</td>
               <td class="row-actions">
-                <a class="text-link" [routerLink]="['/tasks', task.id]">View</a>
+                <a
+                  class="icon-action"
+                  [routerLink]="['/tasks', task.id]"
+                  [attr.aria-label]="'View ' + task.title"
+                  [attr.title]="'View ' + task.title"
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z" />
+                    <circle cx="10" cy="10" r="2" />
+                  </svg>
+                </a>
                 @if (canManage()) {
-                  <a class="text-link" [routerLink]="['/tasks', task.id, 'edit']">Edit</a>
+                  <a
+                    class="icon-action"
+                    [routerLink]="['/tasks', task.id, 'edit']"
+                    [attr.aria-label]="'Edit ' + task.title"
+                    [attr.title]="'Edit ' + task.title"
+                  >
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                      <path d="M3 14.5V17h2.5L15 7.5 12.5 5 3 14.5Z" />
+                      <path d="m11.5 6 2.5 2.5" />
+                    </svg>
+                  </a>
                 }
               </td>
             </tr>
