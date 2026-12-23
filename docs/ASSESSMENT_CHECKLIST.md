@@ -16,7 +16,7 @@
 | Audit logging | Implemented and PostgreSQL integration-tested | Tenant/platform audit APIs, mutation events, dashboard activity, and database assertions |
 | Super Admin tenant management | Implemented | Platform organization routes/screen |
 | Docker Compose | Implemented and locally verified | PostgreSQL, migrate, backend, frontend |
-| GitHub Actions | Passing | Run 51169809146 passed Backend, Frontend, Docker image builds, and Playwright E2E. |
+| GitHub Actions | Passing | Latest verified run for `c217d18` passed Backend, Frontend, Docker image builds, Playwright E2E, and Lighthouse; see [workflow runs](https://github.com/jefintp/projectsphere-beinex-final/actions/workflows/ci.yml). |
 | README/setup docs | Updated | Root and component documentation |
 | ER/architecture diagrams | Added | Mermaid docs |
 | API docs | Updated | OpenAPI covers platform, audit, password, user-activation, project-priority and dashboard routes |

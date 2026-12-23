@@ -7,15 +7,16 @@
 | Backend | `go test -count=1 ./...` from `backend/` with disposable PostgreSQL 16 and migrations | Passed, including PostgreSQL integration tests |
 | Backend static analysis | `go vet ./...` from `backend/` | Passed |
 | PostgreSQL integration | Included in the full backend run above | Passed |
-| Frontend unit tests | `npm test -- --watch=false` from `frontend/` | Passed: 17 files, 41 tests |
+| Frontend unit tests | `npm test -- --watch=false` from `frontend/` | Passed: 23 files, 55 tests |
 | Frontend lint | `npm run lint` | Passed |
 | Frontend formatting | `npm run format:check` | Passed |
 | Frontend build | `npm run build` | Passed; existing Users-page SCSS budget warning remains (383 bytes over 4 KB) |
+| Lighthouse | `npm run audit:lighthouse` from `frontend/` | Completed: production build audited on mobile and desktop for `/` and `/login`, three passes each; HTML/JSON reports generated |
 | Patch whitespace | `git diff --check` | Passed |
 | Playwright discovery | `npx playwright test --list` | Passed: 2 E2E tests discovered |
-| Playwright E2E | Not run locally | Requires PostgreSQL and a running backend; CI is configured to run it |
+| Playwright E2E | Not run locally | Requires PostgreSQL and a running backend; passed in the linked CI run |
 | Docker Compose | Not rerun with these changes | Verify in the target environment |
-| GitHub Actions | [Run 51169809146](https://github.com/jefintp/projectsphere-beinex-final/actions/runs/51169809146) | Passed: Backend, Frontend, Docker image builds, and Playwright E2E |
+| GitHub Actions | [Latest workflow runs](https://github.com/jefintp/projectsphere-beinex-final/actions/workflows/ci.yml) | Verified run for `c217d18` passed Backend, Frontend, Docker image builds, Playwright E2E, and Lighthouse; Lighthouse artifact uploaded |
 
 PostgreSQL-backed integration tests require a **disposable, migrated** database and the
 `PROJECTSPHERE_TEST_DATABASE_URL` environment variable. The latest local verification started a disposable PostgreSQL 16

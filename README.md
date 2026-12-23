@@ -14,6 +14,13 @@ members, tasks, comments, attachments, notifications, audit activity, and tenant
 - Containers: Docker and Docker Compose
 - CI: GitHub Actions
 
+## Prerequisites
+
+- Go 1.26.x for the backend.
+- Node.js 22.19 or newer and npm 11.6.0 for the frontend and Lighthouse audit.
+- PostgreSQL 16 for a host-run backend, or Docker Engine/Desktop with Docker Compose v2 to run the full stack.
+- PowerShell for the commands shown in this guide.
+
 ## Architecture overview
 
 ProjectSphere uses a shared PostgreSQL database and shared tables. Tenant-owned records carry `tenant_id`, and the
