@@ -3,11 +3,26 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { debounceTime, finalize } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { ProjectsApiService } from '../../data/projects-api.service';
 import type { Project, ProjectListQuery, ProjectPriority, ProjectStatus } from '../../models/project.models';
+
+const projectSortOptions = {
+  'updated-desc': { sort_by: 'updated_at', sort_order: 'desc' },
+  'updated-asc': { sort_by: 'updated_at', sort_order: 'asc' },
+  'name-asc': { sort_by: 'name', sort_order: 'asc' },
+  'name-desc': { sort_by: 'name', sort_order: 'desc' },
+  'created-desc': { sort_by: 'created_at', sort_order: 'desc' },
+  'created-asc': { sort_by: 'created_at', sort_order: 'asc' },
+  'start-date-asc': { sort_by: 'start_date', sort_order: 'asc' },
+  'start-date-desc': { sort_by: 'start_date', sort_order: 'desc' },
+  'priority-desc': { sort_by: 'priority', sort_order: 'desc' },
+  'priority-asc': { sort_by: 'priority', sort_order: 'asc' },
+} as const satisfies Record<string, Pick<ProjectListQuery, 'sort_by' | 'sort_order'>>;
+
+type ProjectSortOption = keyof typeof projectSortOptions;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,31 +49,33 @@ export class ProjectsPageComponent {
     const role = this.auth.currentUser()?.role;
     return role === 'ORGANIZATION_ADMIN' || role === 'PROJECT_MANAGER';
   });
+  protected readonly organizationName = computed(
+    () => this.auth.currentUser()?.organization_name || 'your organization',
+  );
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
   protected readonly filters = this.formBuilder.nonNullable.group({
     q: [''],
     status: [''],
     priority: [''],
-    sort_by: ['updated_at'],
-    sort_order: ['desc'],
+    sort: this.formBuilder.nonNullable.control<ProjectSortOption>('updated-desc'),
   });
 
   constructor() {
+    this.filters.valueChanges
+      .pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadProjects(1));
     this.loadProjects();
-  }
-
-  search(): void {
-    this.loadProjects(1);
   }
 
   loadProjects(page = this.page(), preserveSuccess = false): void {
     const values = this.filters.getRawValue();
+    const sort = projectSortOptions[values.sort];
     const query: ProjectListQuery = {
       q: values.q.trim() || undefined,
       status: (values.status || undefined) as ProjectStatus | undefined,
       priority: (values.priority || undefined) as ProjectPriority | undefined,
-      sort_by: values.sort_by as ProjectListQuery['sort_by'],
-      sort_order: values.sort_order as ProjectListQuery['sort_order'],
+      sort_by: sort.sort_by,
+      sort_order: sort.sort_order,
       page,
       page_size: this.pageSize,
     };
@@ -81,6 +98,20 @@ export class ProjectsPageComponent {
         },
         error: (error: unknown) => this.errorMessage.set(getApiErrorMessage(error)),
       });
+  }
+
+  hasActiveFilters(): boolean {
+    const { q, status, priority } = this.filters.getRawValue();
+    return Boolean(q.trim() || status || priority);
+  }
+
+  clearFilters(): void {
+    this.filters.reset({
+      q: '',
+      status: '',
+      priority: '',
+      sort: 'updated-desc',
+    });
   }
 
   changePage(page: number): void {

@@ -92,6 +92,49 @@ button:active:not(:disabled) {
   transform: translateY(1px);
 }
 
+.icon-action {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-brand-strong);
+  cursor: pointer;
+  display: inline-flex;
+  height: 2.25rem;
+  justify-content: center;
+  padding: var(--space-1);
+  text-decoration: none;
+  transition: background var(--motion-fast);
+  width: 2.25rem;
+}
+
+.icon-action svg {
+  fill: none;
+  height: 1.15rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+  width: 1.15rem;
+}
+
+.icon-action:hover:not(:disabled) {
+  background: var(--color-brand-soft);
+}
+
+.icon-action-archive {
+  color: var(--color-error);
+}
+
+.icon-action-archive:hover:not(:disabled) {
+  background: var(--color-error-surface);
+}
+
+.icon-action:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
 .brand {
   align-items: center;
   color: var(--color-ink);

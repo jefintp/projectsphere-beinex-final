@@ -1,22 +1,21 @@
 <section class="projects-page" aria-labelledby="projects-title">
   <header class="page-header">
     <div>
-      <p class="eyebrow">WORKSPACE</p>
       <h1 id="projects-title">Projects</h1>
-      <p class="page-description">Find and manage projects across your organization.</p>
+      <p class="page-description">Find and manage projects across {{ organizationName() }}.</p>
     </div>
     @if (canManage()) {
       <a class="primary-link" routerLink="/projects/new">Create project</a>
     }
   </header>
 
-  <form class="filter-panel" [formGroup]="filters" (ngSubmit)="search()">
+  <div class="filter-panel" [formGroup]="filters">
     <label class="search-field">
-      <span>Search projects</span>
+      <span class="visually-hidden">Search projects</span>
       <input formControlName="q" type="search" placeholder="Search by name or description" />
     </label>
     <label>
-      <span>Status</span>
+      <span class="visually-hidden">Status</span>
       <select formControlName="status">
         <option value="">All statuses</option>
         <option value="PLANNED">Planned</option>
@@ -27,7 +26,7 @@
       </select>
     </label>
     <label>
-      <span>Priority</span>
+      <span class="visually-hidden">Priority</span>
       <select formControlName="priority">
         <option value="">All priorities</option>
         <option value="LOW">Low</option>
@@ -37,24 +36,21 @@
       </select>
     </label>
     <label>
-      <span>Sort by</span>
-      <select formControlName="sort_by">
-        <option value="updated_at">Recently updated</option>
-        <option value="name">Name</option>
-        <option value="created_at">Date created</option>
-        <option value="start_date">Start date</option>
-        <option value="priority">Priority</option>
+      <span class="visually-hidden">Sort projects</span>
+      <select formControlName="sort">
+        <option value="updated-desc">Newest updates first</option>
+        <option value="updated-asc">Oldest updates first</option>
+        <option value="name-asc">Name A–Z</option>
+        <option value="name-desc">Name Z–A</option>
+        <option value="created-desc">Newest projects first</option>
+        <option value="created-asc">Oldest projects first</option>
+        <option value="start-date-asc">Earliest start date first</option>
+        <option value="start-date-desc">Latest start date first</option>
+        <option value="priority-desc">Priority descending</option>
+        <option value="priority-asc">Priority ascending</option>
       </select>
     </label>
-    <label>
-      <span>Order</span>
-      <select formControlName="sort_order">
-        <option value="desc">Descending</option>
-        <option value="asc">Ascending</option>
-      </select>
-    </label>
-    <button class="secondary-button" type="submit" [disabled]="loading()">Apply</button>
-  </form>
+  </div>
 
   @if (successMessage(); as message) {
     <p class="state-message state-success" role="status">{{ message }}</p>
@@ -69,10 +65,18 @@
     </div>
   } @else if (projects().length === 0) {
     <div class="empty-panel">
-      <h2>No projects found</h2>
-      <p>Try changing your search or filters. New projects will appear here.</p>
-      @if (canManage()) {
-        <a class="primary-link" routerLink="/projects/new">Create a project</a>
+      @if (hasActiveFilters()) {
+        <h2>No projects found</h2>
+        <p>Try changing your search or filters.</p>
+        <button class="secondary-button" type="button" (click)="clearFilters()">Clear filters</button>
+      } @else {
+        <h2>No projects yet</h2>
+        @if (canManage()) {
+          <p>Create your first project to start organizing work across {{ organizationName() }}.</p>
+          <a class="primary-link" routerLink="/projects/new">Create your first project</a>
+        } @else {
+          <p>No projects are available yet. Ask an organization administrator to create one.</p>
+        }
       }
     </div>
   } @else {
@@ -93,7 +97,6 @@
             <tr>
               <td>
                 <a class="project-name" [routerLink]="['/projects', project.id]">{{ project.name }}</a>
-                <p class="project-description">{{ project.description || 'No description provided.' }}</p>
               </td>
               <td>
                 <span class="status-badge" [class]="'status-badge status-' + project.status.toLowerCase()">{{
@@ -107,16 +110,42 @@
               </td>
               <td>{{ managerNames(project) }}</td>
               <td class="row-actions">
-                <a class="text-link" [routerLink]="['/projects', project.id]">View</a>
+                <a
+                  class="icon-action"
+                  [routerLink]="['/projects', project.id]"
+                  [attr.aria-label]="'View ' + project.name"
+                  [attr.title]="'View ' + project.name"
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z" />
+                    <circle cx="10" cy="10" r="2" />
+                  </svg>
+                </a>
                 @if (canManage() && project.status !== 'ARCHIVED') {
-                  <a class="text-link" [routerLink]="['/projects', project.id, 'edit']">Edit</a>
+                  <a
+                    class="icon-action"
+                    [routerLink]="['/projects', project.id, 'edit']"
+                    [attr.aria-label]="'Edit ' + project.name"
+                    [attr.title]="'Edit ' + project.name"
+                  >
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                      <path d="M3 14.5V17h2.5L15 7.5 12.5 5 3 14.5Z" />
+                      <path d="m11.5 6 2.5 2.5" />
+                    </svg>
+                  </a>
                   <button
-                    class="text-button"
+                    class="icon-action icon-action-archive"
                     type="button"
                     [disabled]="loading() || archivingProjectId() !== null"
+                    [attr.aria-label]="
+                      archivingProjectId() === project.id ? 'Archiving ' + project.name : 'Archive ' + project.name
+                    "
+                    [attr.title]="archivingProjectId() === project.id ? 'Archiving project' : 'Archive project'"
                     (click)="archive(project)"
                   >
-                    {{ archivingProjectId() === project.id ? 'Archiving...' : 'Archive' }}
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                      <path d="M3 6h14v11H3zM2 3h16v3H2zM8 10h4" />
+                    </svg>
                   </button>
                 }
               </td>
