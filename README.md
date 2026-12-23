@@ -54,6 +54,67 @@ See [System architecture](docs/ARCHITECTURE.md) and [ER diagram](docs/ER_DIAGRAM
 - Tenant and platform audit-log APIs/screens
 - Docker Compose startup with PostgreSQL, migration, backend, and frontend services
 
+## Screenshots and demo
+
+Screenshots are grouped by role. Expand a section to browse its images.
+
+<details>
+<summary>Public screens</summary>
+
+![ProjectSphere home page](Screenshots%20%26%20Demo/Screenshots/home.png)
+![Login page](Screenshots%20%26%20Demo/Screenshots/login.jpg)
+![Registration page](Screenshots%20%26%20Demo/Screenshots/register.jpg)
+
+</details>
+
+<details>
+<summary>Organization Admin</summary>
+
+![Organization Admin dashboard](Screenshots%20%26%20Demo/Screenshots/Organization%20Admin/dashboard_orgadmin.png)
+![Organization profile](Screenshots%20%26%20Demo/Screenshots/Organization%20Admin/organization_orgadmin.jpg)
+![Organization audit logs](Screenshots%20%26%20Demo/Screenshots/Organization%20Admin/organizationlogs_orgadmin.jpg)
+![Password reset](Screenshots%20%26%20Demo/Screenshots/Organization%20Admin/password_reset_orgadmin.jpg)
+![Organization projects](Screenshots%20%26%20Demo/Screenshots/Organization%20Admin/project_orgadmin.jpg)
+![Organization tasks](Screenshots%20%26%20Demo/Screenshots/Organization%20Admin/task_orgadmin.jpg)
+![Task details](Screenshots%20%26%20Demo/Screenshots/Organization%20Admin/taskdetails_orgadmin.jpg)
+![Organization users](Screenshots%20%26%20Demo/Screenshots/Organization%20Admin/users_orgadmin.jpg)
+
+</details>
+
+<details>
+<summary>Project Manager</summary>
+
+![Project Manager dashboard](Screenshots%20%26%20Demo/Screenshots/Project%20Manager/dashboard_projectmanager.jpg)
+![Project Manager notifications](Screenshots%20%26%20Demo/Screenshots/Project%20Manager/notification_projectmanager.jpg)
+![Project details](Screenshots%20%26%20Demo/Screenshots/Project%20Manager/projectdetails_projectmanager.png)
+![Project Manager projects](Screenshots%20%26%20Demo/Screenshots/Project%20Manager/projects_projectmanager.jpg)
+![Project Manager tasks](Screenshots%20%26%20Demo/Screenshots/Project%20Manager/tasks_projectmanager.jpg)
+
+</details>
+
+<details>
+<summary>Super Admin</summary>
+
+![Super Admin panel](Screenshots%20%26%20Demo/Screenshots/SuperAdmin/adminpanel_superadmin.jpg)
+![Super Admin audit logs](Screenshots%20%26%20Demo/Screenshots/SuperAdmin/auditlog_superadmin.jpg)
+![Super Admin dashboard](Screenshots%20%26%20Demo/Screenshots/SuperAdmin/dashboard_superadmin.jpg)
+
+</details>
+
+<details>
+<summary>Team Member</summary>
+
+![Team Member dashboard](Screenshots%20%26%20Demo/Screenshots/Team%20Member/dashboard_member.jpg)
+![Team Member notifications](Screenshots%20%26%20Demo/Screenshots/Team%20Member/notification_memeber.jpg)
+![Team Member project details](Screenshots%20%26%20Demo/Screenshots/Team%20Member/projectdetails_member.png)
+![Team Member projects](Screenshots%20%26%20Demo/Screenshots/Team%20Member/projects_member.jpg)
+![Team Member task details](Screenshots%20%26%20Demo/Screenshots/Team%20Member/taskdetails_member.png)
+![Team Member tasks](Screenshots%20%26%20Demo/Screenshots/Team%20Member/tasks_member.jpg)
+
+</details>
+
+**Demo video:** [ProjectSphere.mp4](https://beinexmicrosoft-my.sharepoint.com/:v:/g/personal/jefin_philip_aurex_ai/IQD5wmIDTAaZRr_Iqp1M23woAeAc9yP78NFlfTjtxqVwDjw?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=u3BhQ5).
+
 ## Roles and permissions
 
 - `SUPER_ADMIN`: platform organization administration and platform audit access. It does not receive implicit access to
