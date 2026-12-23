@@ -46,6 +46,22 @@ describe('OrganizationLogsPageComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Organization Logs');
     expect(fixture.nativeElement.textContent).toContain('task updated');
-    expect(fixture.nativeElement.textContent).toContain('task · ID: task-1');
+    expect(fixture.nativeElement.textContent).toContain('Action');
+    expect(fixture.nativeElement.textContent).toContain('Entity');
+    expect(fixture.nativeElement.textContent).toContain('Record ID');
+    expect(fixture.nativeElement.textContent).toContain('task-1');
+    expect(fixture.nativeElement.querySelector('.table-wrap table')).not.toBeNull();
+  });
+
+  it('shows a consistent empty state when there are no organization logs', () => {
+    const fixture = TestBed.createComponent(OrganizationLogsPageComponent);
+    fixture.detectChanges();
+
+    http.expectOne('http://localhost:8080/api/v1/audit-logs').flush({ logs: [], page: 1, page_size: 20, total: 0 });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('No organization activity yet');
+    expect(fixture.nativeElement.querySelector('.empty-panel')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.table-wrap')).toBeNull();
   });
 });

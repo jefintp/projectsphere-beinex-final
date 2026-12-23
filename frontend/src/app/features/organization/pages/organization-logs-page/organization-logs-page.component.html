@@ -1,11 +1,10 @@
-<section class="feature-page organization-logs-page" aria-labelledby="organization-logs-title">
-  <header class="logs-header">
+<section class="organization-logs-page" aria-labelledby="organization-logs-title">
+  <header class="page-header">
     <div>
-      <p class="eyebrow">ORGANIZATION</p>
       <h1 id="organization-logs-title">Organization Logs</h1>
       <p class="page-description">Review recorded changes and activity in your organization.</p>
     </div>
-    <button class="refresh-button" type="button" [disabled]="loading()" (click)="load()">Refresh</button>
+    <button class="secondary-button" type="button" [disabled]="loading()" (click)="load()">Refresh</button>
   </header>
 
   @if (loading()) {
@@ -13,21 +12,37 @@
   } @else if (error(); as message) {
     <div class="state-message state-error" role="alert">
       <span>{{ message }}</span>
-      <button class="refresh-button" type="button" (click)="load()">Try again</button>
+      <button class="secondary-button" type="button" (click)="load()">Try again</button>
     </div>
   } @else if (logs().length === 0) {
-    <p class="empty-state">No organization activity has been recorded.</p>
+    <div class="empty-panel">
+      <h2>No organization activity yet</h2>
+      <p>Recorded changes and activity will appear here.</p>
+    </div>
   } @else {
-    <div class="log-list" aria-label="Organization logs">
-      @for (log of logs(); track log.id) {
-        <article class="log-entry">
-          <div>
-            <h2>{{ log.action.replaceAll('_', ' ').toLowerCase() }}</h2>
-            <p>{{ log.entity_type.replaceAll('_', ' ').toLowerCase() }} · ID: {{ log.entity_id }}</p>
-          </div>
-          <time [attr.datetime]="log.created_at">{{ log.created_at | date: 'medium' }}</time>
-        </article>
-      }
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Action</th>
+            <th scope="col">Entity</th>
+            <th scope="col">Record ID</th>
+            <th scope="col">Date and time</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (log of logs(); track log.id) {
+            <tr>
+              <td class="log-action">{{ log.action.replaceAll('_', ' ').toLowerCase() }}</td>
+              <td class="log-entity">{{ log.entity_type.replaceAll('_', ' ').toLowerCase() }}</td>
+              <td class="log-record-id">{{ log.entity_id }}</td>
+              <td>
+                <time [attr.datetime]="log.created_at">{{ log.created_at | date: 'medium' }}</time>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
   }
 </section>
