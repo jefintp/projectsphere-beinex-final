@@ -100,12 +100,13 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	})
 
 	emails := map[string]string{
-		"adminA": "admin-a-" + uuid.NewString() + "@integration.test",
-		"teamA":  "team-a-" + uuid.NewString() + "@integration.test",
-		"teamA2": "team-a2-" + uuid.NewString() + "@integration.test",
-		"spareA": "spare-a-" + uuid.NewString() + "@integration.test",
-		"adminB": "admin-b-" + uuid.NewString() + "@integration.test",
-		"teamB":  "team-b-" + uuid.NewString() + "@integration.test",
+		"adminA":   "admin-a-" + uuid.NewString() + "@integration.test",
+		"managerA": "manager-a-" + uuid.NewString() + "@integration.test",
+		"teamA":    "team-a-" + uuid.NewString() + "@integration.test",
+		"teamA2":   "team-a2-" + uuid.NewString() + "@integration.test",
+		"spareA":   "spare-a-" + uuid.NewString() + "@integration.test",
+		"adminB":   "admin-b-" + uuid.NewString() + "@integration.test",
+		"teamB":    "team-b-" + uuid.NewString() + "@integration.test",
 	}
 	tenantIDs := make([]uuid.UUID, 0, 2)
 	t.Cleanup(func() {
@@ -186,6 +187,10 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	}), http.StatusOK)
 	requireStatus(t, patch("/api/v1/organization/users/"+teamA.ID.String()+"/role", adminAToken, map[string]string{
 		"role_code": auth.RoleTeamMember,
+	}), http.StatusOK)
+	managerA := createOrganizationUser(t, post, adminAToken, emails["managerA"], "Manager A")
+	requireStatus(t, patch("/api/v1/organization/users/"+managerA.ID.String()+"/role", adminAToken, map[string]string{
+		"role_code": auth.RoleProjectManager,
 	}), http.StatusOK)
 	spareA := createOrganizationUser(t, post, adminAToken, emails["spareA"], "Spare A")
 	requireStatus(t, post("/api/v1/organization/users/"+spareA.ID.String()+"/deactivate", adminAToken, nil), http.StatusOK)
@@ -330,13 +335,16 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	var adminDashboardData struct {
 		Role              string `json:"role"`
 		OrganizationAdmin struct {
-			TotalUsers      int `json:"total_users"`
-			TotalProjects   int `json:"total_projects"`
-			TotalTasks      int `json:"total_tasks"`
-			CompletedTasks  int `json:"completed_tasks"`
-			InProgressTasks int `json:"in_progress_tasks"`
-			PendingTasks    int `json:"pending_tasks"`
-			OverdueTasks    int `json:"overdue_tasks"`
+			TotalUsers         int `json:"total_users"`
+			OrganizationAdmins int `json:"organization_admins"`
+			ProjectManagers    int `json:"project_managers"`
+			TeamMembers        int `json:"team_members"`
+			TotalProjects      int `json:"total_projects"`
+			TotalTasks         int `json:"total_tasks"`
+			CompletedTasks     int `json:"completed_tasks"`
+			InProgressTasks    int `json:"in_progress_tasks"`
+			PendingTasks       int `json:"pending_tasks"`
+			OverdueTasks       int `json:"overdue_tasks"`
 		} `json:"organization_admin"`
 		SuperAdmin any `json:"super_admin"`
 	}
@@ -344,7 +352,10 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 		t.Fatalf("decode Organization A dashboard: %v", err)
 	}
 	if adminDashboardData.Role != auth.RoleOrganizationAdmin ||
-		adminDashboardData.OrganizationAdmin.TotalUsers != 3 ||
+		adminDashboardData.OrganizationAdmin.TotalUsers != 4 ||
+		adminDashboardData.OrganizationAdmin.OrganizationAdmins != 1 ||
+		adminDashboardData.OrganizationAdmin.ProjectManagers != 1 ||
+		adminDashboardData.OrganizationAdmin.TeamMembers != 2 ||
 		adminDashboardData.OrganizationAdmin.TotalProjects != 1 ||
 		adminDashboardData.OrganizationAdmin.TotalTasks != 1 ||
 		adminDashboardData.OrganizationAdmin.CompletedTasks != 0 ||

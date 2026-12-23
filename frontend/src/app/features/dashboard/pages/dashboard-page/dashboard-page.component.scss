@@ -11,7 +11,6 @@
 .section-heading,
 .progress-copy,
 .progress-track,
-.activity-list li,
 .deadline-list li {
   align-items: center;
   display: flex;
@@ -32,7 +31,16 @@
 }
 
 .page-header h1 {
-  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-size: clamp(1.55rem, 2.5vw, 1.85rem);
+}
+
+.page-title {
+  display: grid;
+}
+
+.page-context {
+  color: var(--color-muted);
+  margin: 0;
 }
 
 .section-heading h2 {
@@ -47,17 +55,30 @@
   margin: 0 0 var(--space-2);
 }
 
-.page-description {
-  color: var(--color-muted);
-  font-size: 0.92rem;
-  margin: var(--space-2) 0 0;
-}
-
 .stats-grid {
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 10rem));
   margin-top: var(--space-4);
+}
+
+.organization-admin-dashboard .stats-grid {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+
+  .organization-admin-dashboard .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .organization-summary-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .detail-panel {
@@ -68,7 +89,16 @@
   padding: var(--space-4);
 }
 
-.activity-list,
+.organization-summary-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.text-link {
+  color: var(--color-brand);
+}
+
 .progress-list,
 .deadline-list {
   list-style: none;
@@ -76,27 +106,23 @@
   padding: 0;
 }
 
-.activity-list li,
 .progress-list li,
 .deadline-list li {
   border-top: 1px solid var(--color-border);
   padding: var(--space-4) 0;
 }
 
-.activity-list li:first-child,
 .progress-list li:first-child,
 .deadline-list li:first-child {
   border-top: 0;
 }
 
-.activity-list li > div,
 .progress-copy,
 .deadline-list li > div {
   display: grid;
   gap: var(--space-1);
 }
 
-.activity-list strong,
 .progress-copy strong,
 .deadline-list strong {
   color: var(--color-ink);
@@ -104,7 +130,6 @@
   font-weight: 650;
 }
 
-.activity-list span,
 .progress-copy span,
 .deadline-list span,
 time {
@@ -173,8 +198,8 @@ time {
   font-size: 0.88rem;
   font-weight: 650;
   justify-content: center;
-  min-height: 2.6rem;
-  padding: var(--space-2) var(--space-4);
+  min-height: 2.35rem;
+  padding: var(--space-2) var(--space-3);
   text-decoration: none;
   transition:
     background var(--motion-fast),
@@ -185,6 +210,27 @@ time {
 .refresh-button {
   background: var(--color-surface);
   color: var(--color-ink);
+  gap: var(--space-2);
+}
+
+.refresh-button svg {
+  fill: none;
+  height: 1rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+  width: 1rem;
+}
+
+.refreshing-icon {
+  animation: refresh-spin 0.9s linear infinite;
+}
+
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .refresh-button:hover:not(:disabled) {
@@ -193,7 +239,7 @@ time {
 
 .refresh-button:disabled {
   cursor: wait;
-  opacity: 0.65;
+  opacity: 0.75;
 }
 
 .action-link {
@@ -214,9 +260,14 @@ time {
 }
 
 @media (max-width: 520px) {
-  .activity-list li,
   .deadline-list li {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refreshing-icon {
+    animation: none;
   }
 }

@@ -2,7 +2,7 @@ $brand: #4a5fe0;
 $brand-hover: #394ac2;
 $brand-strong: #3546b4;
 $brand-soft: #eef0ff;
-$canvas: #f7f8fc;
+$canvas: #f8f9fc;
 $surface: #ffffff;
 $surface-hover: #f4f6fb;
 $border: #e4e7ef;
@@ -55,9 +55,11 @@ $font-family-sans:
   --color-information-surface: #{$information-surface};
   --color-focus-ring: rgba(74, 95, 224, 0.45);
   --color-focus-soft: rgba(74, 95, 224, 0.14);
-  --gradient-canvas: linear-gradient(135deg, var(--color-brand-soft), var(--color-information-surface));
+  --gradient-canvas: linear-gradient(135deg, #f8f9fc, #f3f5fb);
   --gradient-brand: linear-gradient(120deg, var(--color-brand-strong), var(--color-brand));
-  --shadow-panel: 0 1.5rem 4rem rgba(30, 43, 82, 0.08);
+  --shadow-panel: 0 1rem 2.5rem rgba(30, 43, 82, 0.07);
+  --shadow-floating: 0 0.75rem 2rem rgba(30, 43, 82, 0.12);
+  --shadow-table: 0 0.2rem 0.8rem rgba(30, 43, 82, 0.035);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { DashboardApiService } from '../../data/dashboard-api.service';
 import type { DashboardResponse } from '../../models/dashboard.models';
 import { StatCardComponent } from '../../components/stat-card/stat-card.component';
@@ -17,6 +18,7 @@ import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 })
 export class DashboardPageComponent {
   private readonly api = inject(DashboardApiService);
+  protected readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly dashboard = signal<DashboardResponse | null>(null);

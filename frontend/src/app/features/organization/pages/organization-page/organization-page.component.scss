@@ -12,8 +12,7 @@
   margin: var(--space-2) 0 0;
 }
 
-.profile-panel,
-.audit-panel {
+.profile-panel {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -127,26 +126,6 @@ h2 {
 .empty-state {
   background: var(--color-surface-hover);
   color: var(--color-muted);
-}
-
-.audit-list {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-
-.audit-list article {
-  background: var(--color-surface-hover);
-  border-radius: var(--radius-sm);
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-}
-
-.audit-list span,
-.audit-list time {
-  color: var(--color-muted);
-  font-size: 0.82rem;
 }
 
 @media (max-width: 640px) {

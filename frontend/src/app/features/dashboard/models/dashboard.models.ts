@@ -6,6 +6,9 @@ export interface SuperAdminMetrics {
 
 export interface OrganizationAdminMetrics {
   total_users: number;
+  organization_admins: number;
+  project_managers: number;
+  team_members: number;
   total_projects: number;
   total_tasks: number;
   completed_tasks: number;

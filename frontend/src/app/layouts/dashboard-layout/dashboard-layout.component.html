@@ -24,7 +24,7 @@
           <span class="account-organization">{{ organizationName }}</span>
         }
       </div>
-      <app-button type="button" variant="on-brand" size="compact" (click)="logout()">Sign out</app-button>
+      <app-button type="button" variant="secondary" size="compact" (click)="logout()">Sign out</app-button>
     </div>
   </header>
 
@@ -44,6 +44,9 @@
           [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
           (click)="closeNavigation()"
         >
+          <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <path [attr.d]="item.icon" />
+          </svg>
           {{ item.label }}
         </a>
       }

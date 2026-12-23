@@ -1,28 +1,40 @@
 <section class="dashboard-page" aria-labelledby="dashboard-title">
   <header class="page-header">
-    <div>
-      <p class="eyebrow">PROJECTSPHERE</p>
+    <div class="page-title">
       <h1 id="dashboard-title">Dashboard</h1>
-      <p class="page-description">A live view of the work and activity available to your account.</p>
+      @if (dashboard()?.role === 'ORGANIZATION_ADMIN') {
+        <p class="page-context">
+          {{ auth.currentUser()?.organization_name || 'Your organization' }} organization overview
+        </p>
+      }
     </div>
-    <button class="refresh-button" type="button" [disabled]="loading()" (click)="load()">Refresh</button>
+    <button class="refresh-button" type="button" [disabled]="loading()" (click)="load()">
+      <svg [class.refreshing-icon]="loading()" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+        <path
+          d="M16.5 8A6.7 6.7 0 0 0 4.8 5.5L3.5 7m0 0V3.5M3.5 7H7m-3.5 5a6.7 6.7 0 0 0 11.7 2.5l1.3-1.5m0 0v3.5m0-3.5H13"
+        />
+      </svg>
+      <span>{{ loading() ? 'Refreshing' : 'Refresh' }}</span>
+    </button>
   </header>
 
-  @if (loading()) {
-    <p class="state-message" aria-live="polite">Loading your dashboard...</p>
-  } @else if (errorMessage(); as message) {
+  @if (loading() && !dashboard()) {
+    <p class="state-message" aria-live="polite">Loading dashboard...</p>
+  }
+  @if (errorMessage(); as message) {
     <div class="state-message state-error" role="alert">
       <p>{{ message }}</p>
       <button class="refresh-button" type="button" (click)="load()">Try again</button>
     </div>
-  } @else if (dashboard(); as data) {
+  }
+  @if (dashboard(); as data) {
     @switch (data.role) {
       @case ('SUPER_ADMIN') {
         <section aria-labelledby="platform-heading">
           <div class="section-heading">
             <div>
               <p class="eyebrow">PLATFORM</p>
-              <h2 id="platform-heading">Organization overview</h2>
+              <h2 id="platform-heading">Organizations</h2>
             </div>
             <a class="action-link" routerLink="/admin">Manage organizations</a>
           </div>
@@ -37,43 +49,78 @@
         </section>
       }
       @case ('ORGANIZATION_ADMIN') {
-        <section aria-labelledby="organization-heading">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">ORGANIZATION</p>
-              <h2 id="organization-heading">Organization overview</h2>
-            </div>
-          </div>
+        <section class="organization-admin-dashboard" aria-label="Organization dashboard">
           <div class="stats-grid">
             <app-stat-card label="Total users" [value]="data.organization_admin.total_users" />
             <app-stat-card label="Total projects" [value]="data.organization_admin.total_projects" />
             <app-stat-card label="Total tasks" [value]="data.organization_admin.total_tasks" />
-            <app-stat-card label="Completed tasks" [value]="data.organization_admin.completed_tasks" />
-            <app-stat-card label="Tasks in progress" [value]="data.organization_admin.in_progress_tasks" />
-            <app-stat-card label="Pending tasks" [value]="data.organization_admin.pending_tasks" />
             <app-stat-card label="Overdue tasks" [value]="data.organization_admin.overdue_tasks" />
           </div>
+          <div class="organization-summary-grid">
+            <section class="detail-panel" aria-labelledby="people-heading">
+              <header class="section-heading">
+                <h2 id="people-heading">People and access</h2>
+                <a class="text-link" routerLink="/users">Manage users</a>
+              </header>
+              <ul class="deadline-list">
+                <li>
+                  <div><strong>Organization admins</strong></div>
+                  <strong>{{ data.organization_admin.organization_admins }}</strong>
+                </li>
+                <li>
+                  <div><strong>Project managers</strong></div>
+                  <strong>{{ data.organization_admin.project_managers }}</strong>
+                </li>
+                <li>
+                  <div><strong>Team members</strong></div>
+                  <strong>{{ data.organization_admin.team_members }}</strong>
+                </li>
+              </ul>
+            </section>
+            <section class="detail-panel" aria-labelledby="work-heading">
+              <header class="section-heading">
+                <h2 id="work-heading">Work across the organization</h2>
+              </header>
+              <ul class="deadline-list">
+                <li>
+                  <div><strong>Completed tasks</strong></div>
+                  <strong>{{ data.organization_admin.completed_tasks }}</strong>
+                </li>
+                <li>
+                  <div><strong>Tasks in progress</strong></div>
+                  <strong>{{ data.organization_admin.in_progress_tasks }}</strong>
+                </li>
+                <li>
+                  <div><strong>Pending tasks</strong></div>
+                  <strong>{{ data.organization_admin.pending_tasks }}</strong>
+                </li>
+              </ul>
+              @if (data.organization_admin.total_projects === 0) {
+                <p class="empty-state">No projects yet. Create a project to start tracking work.</p>
+              }
+            </section>
+          </div>
           <section class="detail-panel" aria-labelledby="activity-heading">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">AUDIT HISTORY</p>
-                <h2 id="activity-heading">Recent activity</h2>
-              </div>
-            </div>
+            <header class="section-heading">
+              <h2 id="activity-heading">Recent organization activity</h2>
+              <a class="text-link" routerLink="/organization/logs">View all logs</a>
+            </header>
             @if (data.organization_admin.recent_activity.length > 0) {
-              <ul class="activity-list">
+              <ul class="deadline-list">
                 @for (activity of data.organization_admin.recent_activity; track $index) {
                   <li>
                     <div>
-                      <strong>{{ activity.action }}</strong>
-                      <span>{{ activity.entity_type }} - {{ activity.actor_name }}</span>
+                      <strong>{{ activity.action.replaceAll('_', ' ') | titlecase }}</strong>
+                      <span
+                        >{{ activity.entity_type.replaceAll('_', ' ') | titlecase }} · {{ activity.actor_name }}</span
+                      >
                     </div>
                     <time [attr.datetime]="activity.occurred_at">{{ activity.occurred_at | date: 'medium' }}</time>
                   </li>
                 }
               </ul>
             } @else {
-              <p class="empty-state">No recent activity has been recorded yet.</p>
+              <p class="empty-state">No activity to show yet. Organization updates will appear here.</p>
             }
           </section>
         </section>
@@ -83,7 +130,7 @@
           <div class="section-heading">
             <div>
               <p class="eyebrow">DELIVERY</p>
-              <h2 id="manager-heading">Project manager overview</h2>
+              <h2 id="manager-heading">Overview</h2>
             </div>
           </div>
           <div class="stats-grid">
@@ -130,7 +177,7 @@
           <div class="section-heading">
             <div>
               <p class="eyebrow">MY WORK</p>
-              <h2 id="member-heading">Team member overview</h2>
+              <h2 id="member-heading">Overview</h2>
             </div>
           </div>
           <div class="stats-grid">

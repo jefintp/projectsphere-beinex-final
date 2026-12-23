@@ -1,30 +1,23 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { OrganizationApiService } from '../../data/organization-api.service';
-import { OrganizationAuditApiService } from '../../data/organization-audit-api.service';
-import type { OrganizationAuditLog } from '../../models/organization-audit.models';
 import type { UpdateOrganizationProfileRequest } from '../../models/organization-profile.models';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, ReactiveFormsModule],
+  imports: [ReactiveFormsModule],
   selector: 'app-organization-page',
   styleUrl: './organization-page.component.scss',
   templateUrl: './organization-page.component.html',
 })
 export class OrganizationPageComponent {
   private readonly profileApi = inject(OrganizationApiService);
-  private readonly api = inject(OrganizationAuditApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly logs = signal<OrganizationAuditLog[]>([]);
-  protected readonly logsLoading = signal(true);
-  protected readonly logsError = signal<string | null>(null);
   protected readonly profileLoading = signal(true);
   protected readonly profileSaving = signal(false);
   protected readonly profileError = signal<string | null>(null);
@@ -38,19 +31,6 @@ export class OrganizationPageComponent {
 
   constructor() {
     this.loadProfile();
-    this.api
-      .list()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (response) => {
-          this.logs.set(response.logs);
-          this.logsLoading.set(false);
-        },
-        error: () => {
-          this.logsError.set('Organization audit logs could not be loaded.');
-          this.logsLoading.set(false);
-        },
-      });
   }
 
   saveProfile(): void {

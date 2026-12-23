@@ -1358,9 +1358,15 @@ components:
         organization_admin:
           type: object
           required:
-            [total_users, total_projects, total_tasks, completed_tasks, in_progress_tasks, pending_tasks, overdue_tasks, recent_activity]
+            [total_users, organization_admins, project_managers, team_members, total_projects, total_tasks, completed_tasks, in_progress_tasks, pending_tasks, overdue_tasks, recent_activity]
           properties:
             total_users:
+              type: integer
+            organization_admins:
+              type: integer
+            project_managers:
+              type: integer
+            team_members:
               type: integer
             total_projects:
               type: integer

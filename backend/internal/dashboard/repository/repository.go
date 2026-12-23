@@ -66,6 +66,18 @@ func (r *Repository) OrganizationAdminSummary(
 	if err != nil {
 		return dto.OrganizationAdminMetrics{}, fmt.Errorf("count organization users: %w", err)
 	}
+	organizationAdmins, err := r.countMembersByRole(ctx, tenantID, auth.RoleOrganizationAdmin)
+	if err != nil {
+		return dto.OrganizationAdminMetrics{}, fmt.Errorf("count organization admins: %w", err)
+	}
+	projectManagers, err := r.countMembersByRole(ctx, tenantID, auth.RoleProjectManager)
+	if err != nil {
+		return dto.OrganizationAdminMetrics{}, fmt.Errorf("count project managers: %w", err)
+	}
+	teamMembers, err := r.countMembersByRole(ctx, tenantID, auth.RoleTeamMember)
+	if err != nil {
+		return dto.OrganizationAdminMetrics{}, fmt.Errorf("count team members: %w", err)
+	}
 	projects, err := r.client.Project.Query().
 		Where(project.TenantIDEQ(tenantID)).
 		Count(ctx)
@@ -125,15 +137,30 @@ func (r *Repository) OrganizationAdminSummary(
 	}
 
 	return dto.OrganizationAdminMetrics{
-		TotalUsers:      users,
-		TotalProjects:   projects,
-		TotalTasks:      totalTasks,
-		CompletedTasks:  completedTasks,
-		InProgressTasks: inProgressTasks,
-		PendingTasks:    pendingTasks,
-		OverdueTasks:    overdueTasks,
-		RecentActivity:  activity,
+		TotalUsers:         users,
+		OrganizationAdmins: organizationAdmins,
+		ProjectManagers:    projectManagers,
+		TeamMembers:        teamMembers,
+		TotalProjects:      projects,
+		TotalTasks:         totalTasks,
+		CompletedTasks:     completedTasks,
+		InProgressTasks:    inProgressTasks,
+		PendingTasks:       pendingTasks,
+		OverdueTasks:       overdueTasks,
+		RecentActivity:     activity,
 	}, nil
+}
+
+func (r *Repository) countMembersByRole(ctx context.Context, tenantID uuid.UUID, roleCode string) (int, error) {
+	return r.client.Membership.Query().
+		Where(
+			membership.TenantIDEQ(tenantID),
+			membership.HasRoleWith(
+				role.TenantIDEQ(tenantID),
+				role.CodeEQ(roleCode),
+			),
+		).
+		Count(ctx)
 }
 
 func (r *Repository) ProjectManagerSummary(

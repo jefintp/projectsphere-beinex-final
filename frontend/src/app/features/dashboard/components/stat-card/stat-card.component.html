@@ -1,4 +1,7 @@
 <article class="stat-card">
-  <h2>{{ label() }}</h2>
-  <p>{{ value() | number }}</p>
+  <div class="stat-card-heading">
+    <span class="stat-indicator" aria-hidden="true"></span>
+    <h2>{{ label() }}</h2>
+  </div>
+  <p class="stat-value">{{ value() | number }}</p>
 </article>

@@ -1,0 +1,113 @@
+.organization-logs-page {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.logs-header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+
+.logs-header h1,
+.log-entry h2 {
+  color: var(--color-ink);
+  margin: 0;
+}
+
+.logs-header h1 {
+  font-size: clamp(1.6rem, 4vw, 2rem);
+}
+
+.eyebrow {
+  color: var(--color-brand);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  margin: 0 0 var(--space-2);
+}
+
+.page-description,
+.log-entry p,
+.log-entry time {
+  color: var(--color-muted);
+}
+
+.page-description {
+  margin: var(--space-2) 0 0;
+}
+
+.refresh-button {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--space-2) var(--space-3);
+}
+
+.refresh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.state-message,
+.empty-state {
+  border-radius: var(--radius-sm);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.state-message {
+  background: var(--color-information-surface);
+  color: var(--color-information);
+}
+
+.state-error {
+  align-items: center;
+  background: var(--color-error-surface);
+  color: var(--color-error);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.empty-state {
+  background: var(--color-surface-hover);
+  color: var(--color-muted);
+}
+
+.log-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.log-entry {
+  align-items: start;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding: var(--space-4);
+}
+
+.log-entry h2 {
+  font-size: 1rem;
+  text-transform: capitalize;
+}
+
+.log-entry p {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.log-entry time {
+  font-size: 0.82rem;
+}
