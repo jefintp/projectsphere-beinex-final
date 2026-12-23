@@ -37,9 +37,25 @@ test('cross-tenant project access is rejected', async ({ request }) => {
   expect(loginB.ok()).toBeTruthy();
   const loginBData = await loginB.json();
 
+  const managerB = await request.post(`${apiUrl}/api/v1/organization/users`, {
+    headers: { Authorization: `Bearer ${loginBData.access_token}` },
+    data: {
+      name: 'Project Manager B',
+      email: `manager-b-${suffix}@example.test`,
+      password,
+      role_code: 'PROJECT_MANAGER',
+    },
+  });
+  expect(managerB.status()).toBe(201);
+  const managerBData = await managerB.json();
+
   const projectB = await request.post(`${apiUrl}/api/v1/projects`, {
     headers: { Authorization: `Bearer ${loginBData.access_token}` },
-    data: { name: `Private Project ${suffix}`, description: '' },
+    data: {
+      name: `Private Project ${suffix}`,
+      description: '',
+      project_manager_id: managerBData.user.id,
+    },
   });
   expect(projectB.status()).toBe(201);
   const projectBData = await projectB.json();

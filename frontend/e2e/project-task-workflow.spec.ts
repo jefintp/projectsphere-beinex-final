@@ -37,6 +37,18 @@ test('organization setup leads to team member task status and comment workflow',
   expect(memberCreate.status()).toBe(201);
   const memberData = await memberCreate.json();
 
+  const managerCreate = await request.post(`${apiUrl}/api/v1/organization/users`, {
+    headers: adminHeaders,
+    data: {
+      name: 'E2E Project Manager',
+      email: `manager-${suffix}@example.test`,
+      password,
+      role_code: 'PROJECT_MANAGER',
+    },
+  });
+  expect(managerCreate.status()).toBe(201);
+  const managerData = await managerCreate.json();
+
   const projectCreate = await request.post(`${apiUrl}/api/v1/projects`, {
     headers: adminHeaders,
     data: {
@@ -44,6 +56,7 @@ test('organization setup leads to team member task status and comment workflow',
       description: 'End-to-end project workflow',
       status: 'ACTIVE',
       priority: 'HIGH',
+      project_manager_id: managerData.user.id,
     },
   });
   expect(projectCreate.status()).toBe(201);
