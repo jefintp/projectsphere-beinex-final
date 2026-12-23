@@ -93,6 +93,7 @@ func (r *Repository) ListUsers(
 	tenantID uuid.UUID,
 	offset int,
 	limit int,
+	roleCode string,
 ) ([]*ManagedUser, int, error) {
 	_, err := r.client.Tenant.Query().
 		Where(tenant.IDEQ(tenantID), tenant.StatusEQ(tenant.StatusACTIVE)).
@@ -104,12 +105,21 @@ func (r *Repository) ListUsers(
 		return nil, 0, fmt.Errorf("verify active organization for user listing: %w", err)
 	}
 	base := r.client.Membership.Query().Where(membership.TenantIDEQ(tenantID))
+	if roleCode != "" {
+		base = base.Where(
+			membership.StatusEQ(membership.StatusACTIVE),
+			membership.HasRoleWith(
+				role.TenantIDEQ(tenantID),
+				role.CodeEQ(roleCode),
+			),
+			membership.HasUserWith(user.IsActiveEQ(true)),
+		)
+	}
 	total, err := base.Count(ctx)
 	if err != nil {
 		return nil, 0, fmt.Errorf("count organization memberships: %w", err)
 	}
-	memberships, err := r.client.Membership.Query().
-		Where(membership.TenantIDEQ(tenantID)).
+	memberships, err := base.
 		WithUser().
 		WithRole().
 		Order(ent.Asc(membership.FieldCreatedAt), ent.Asc(membership.FieldID)).

@@ -102,6 +102,7 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	emails := map[string]string{
 		"adminA":   "admin-a-" + uuid.NewString() + "@integration.test",
 		"managerA": "manager-a-" + uuid.NewString() + "@integration.test",
+		"managerB": "manager-b-" + uuid.NewString() + "@integration.test",
 		"teamA":    "team-a-" + uuid.NewString() + "@integration.test",
 		"teamA2":   "team-a2-" + uuid.NewString() + "@integration.test",
 		"spareA":   "spare-a-" + uuid.NewString() + "@integration.test",
@@ -151,12 +152,12 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 
 	adminB := registerOrganization(t, post, "Integration Organization B", emails["adminB"])
 	tenantIDs = append(tenantIDs, adminB.TenantID)
+	adminBToken := login(t, post, emails["adminB"], integrationPassword)
 
 	requireStatus(t, post("/api/v1/auth/login", "", map[string]string{
 		"email": emails["adminA"], "password": "incorrect-password",
 	}), http.StatusUnauthorized)
 	adminAToken := login(t, post, emails["adminA"], integrationPassword)
-	adminBToken := login(t, post, emails["adminB"], integrationPassword)
 	requireStatus(t, get("/api/v1/auth/me", ""), http.StatusUnauthorized)
 	requireStatus(t, get("/api/v1/auth/me", "not-a-valid-jwt"), http.StatusUnauthorized)
 	requireStatus(t, get("/api/v1/auth/me", adminAToken), http.StatusOK)
@@ -192,6 +193,21 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	requireStatus(t, patch("/api/v1/organization/users/"+managerA.ID.String()+"/role", adminAToken, map[string]string{
 		"role_code": auth.RoleProjectManager,
 	}), http.StatusOK)
+	managerB := createOrganizationUser(t, post, adminBToken, emails["managerB"], "Manager B")
+	requireStatus(t, patch("/api/v1/organization/users/"+managerB.ID.String()+"/role", adminBToken, map[string]string{
+		"role_code": auth.RoleProjectManager,
+	}), http.StatusOK)
+	projectManagers := get("/api/v1/organization/users?role_code=PROJECT_MANAGER&page=1&page_size=100", adminAToken)
+	requireStatus(t, projectManagers, http.StatusOK)
+	var projectManagerList struct {
+		Users []integrationUser `json:"users"`
+	}
+	if err := json.Unmarshal(projectManagers.recorder.Body.Bytes(), &projectManagerList); err != nil {
+		t.Fatalf("decode organization Project Manager list: %v", err)
+	}
+	if len(projectManagerList.Users) != 1 || projectManagerList.Users[0].ID != managerA.ID {
+		t.Fatalf("organization Project Managers = %+v, want only tenant A Manager A", projectManagerList.Users)
+	}
 	spareA := createOrganizationUser(t, post, adminAToken, emails["spareA"], "Spare A")
 	requireStatus(t, post("/api/v1/organization/users/"+spareA.ID.String()+"/deactivate", adminAToken, nil), http.StatusOK)
 	requireStatus(t, post("/api/v1/auth/login", "", map[string]string{
@@ -202,20 +218,32 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	requireStatus(t, get("/api/v1/organization/users", teamAToken), http.StatusForbidden)
 	requireStatus(t, post("/api/v1/projects", teamAToken, map[string]string{"name": "Forbidden"}), http.StatusForbidden)
 
+	projectManagerToken := login(t, post, emails["managerA"], integrationPassword)
+	managerCreatedProject := createProject(t, post, projectManagerToken, "Manager-Created Project", nil)
+	if len(managerCreatedProject.ProjectManagers) != 1 || managerCreatedProject.ProjectManagers[0].ID != managerA.ID {
+		t.Fatalf("Project Manager-created project managers = %+v, want creator", managerCreatedProject.ProjectManagers)
+	}
+
 	teamB := createOrganizationUser(t, post, adminBToken, emails["teamB"], "Team B")
 	requireStatus(t, patch("/api/v1/organization/users/"+teamB.ID.String(), adminAToken, map[string]string{
 		"name": "Cross-tenant edit", "email": emails["teamB"],
 	}), http.StatusNotFound)
 	requireStatus(t, post("/api/v1/organization/users/"+teamB.ID.String()+"/deactivate", adminAToken, nil), http.StatusNotFound)
-	projectA := createProject(t, post, adminAToken, "Project A")
-	projectB := createProject(t, post, adminBToken, "Project B")
+	projectA := createProject(t, post, adminAToken, "Project A", &managerA.ID)
+	projectB := createProject(t, post, adminBToken, "Project B", &managerB.ID)
+	if len(projectA.ProjectManagers) != 1 || projectA.ProjectManagers[0].ID != managerA.ID {
+		t.Fatalf("Organization Admin-created project managers = %+v, want selected Manager A", projectA.ProjectManagers)
+	}
 	requireStatus(t, put("/api/v1/projects/"+projectA.ID.String(), adminAToken, map[string]any{
 		"name": "Project A Updated", "description": "Updated project description",
 		"status": "ACTIVE", "priority": "MEDIUM",
 	}), http.StatusOK)
 	requireStatus(t, get("/api/v1/projects/"+projectA.ID.String(), adminAToken), http.StatusOK)
 	requireStatus(t, post("/api/v1/projects", adminAToken, map[string]string{
-		"name": "Spoofed", "tenant_id": adminB.TenantID.String(),
+		"name": "Missing manager",
+	}), http.StatusBadRequest)
+	requireStatus(t, post("/api/v1/projects", adminAToken, map[string]string{
+		"name": "Cross-tenant manager", "project_manager_id": managerB.ID.String(),
 	}), http.StatusBadRequest)
 	requireStatus(t, post("/api/v1/projects", adminAToken, map[string]string{}), http.StatusBadRequest)
 
@@ -356,7 +384,7 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 		adminDashboardData.OrganizationAdmin.OrganizationAdmins != 1 ||
 		adminDashboardData.OrganizationAdmin.ProjectManagers != 1 ||
 		adminDashboardData.OrganizationAdmin.TeamMembers != 2 ||
-		adminDashboardData.OrganizationAdmin.TotalProjects != 1 ||
+		adminDashboardData.OrganizationAdmin.TotalProjects != 2 ||
 		adminDashboardData.OrganizationAdmin.TotalTasks != 1 ||
 		adminDashboardData.OrganizationAdmin.CompletedTasks != 0 ||
 		adminDashboardData.OrganizationAdmin.InProgressTasks != 0 ||
@@ -695,7 +723,11 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	if err := json.Unmarshal(tenantFilteredProjects.recorder.Body.Bytes(), &projectList); err != nil {
 		t.Fatalf("decode tenant project list: %v", err)
 	}
-	if len(projectList.Projects) != 1 || projectList.Projects[0].ID != projectA.ID {
+	projectIDs := make(map[uuid.UUID]bool, len(projectList.Projects))
+	for _, project := range projectList.Projects {
+		projectIDs[project.ID] = true
+	}
+	if len(projectList.Projects) != 2 || !projectIDs[projectA.ID] || !projectIDs[managerCreatedProject.ID] {
 		t.Fatalf("Organization A project list leaked other-tenant projects: %+v", projectList.Projects)
 	}
 	stillPrivateProject, err := client.Project.Query().
@@ -750,7 +782,8 @@ type integrationUser struct {
 }
 
 type integrationProject struct {
-	ID uuid.UUID `json:"id"`
+	ID              uuid.UUID         `json:"id"`
+	ProjectManagers []integrationUser `json:"project_managers"`
 }
 
 type integrationTask struct {
@@ -981,11 +1014,16 @@ func createProject(
 	t *testing.T,
 	post func(string, string, any) *integrationResponse,
 	bearer, name string,
+	projectManagerID *uuid.UUID,
 ) integrationProject {
 	t.Helper()
-	response := post("/api/v1/projects", bearer, map[string]string{
+	body := map[string]any{
 		"name": name, "description": name + " description",
-	})
+	}
+	if projectManagerID != nil {
+		body["project_manager_id"] = projectManagerID.String()
+	}
+	response := post("/api/v1/projects", bearer, body)
 	requireStatus(t, response, http.StatusCreated)
 	var result struct {
 		Project integrationProject `json:"project"`

@@ -73,6 +73,7 @@ func (r *Repository) CreateProject(
 	ctx context.Context,
 	tenantID uuid.UUID,
 	userID uuid.UUID,
+	projectManagerUserID *uuid.UUID,
 	name string,
 	description string,
 	status string,
@@ -111,6 +112,37 @@ func (r *Repository) CreateProject(
 	if err != nil {
 		return nil, fmt.Errorf("find active project creator membership: %w", err)
 	}
+	if creator.Edges.User == nil || creator.Edges.Role == nil {
+		return nil, errors.New("active project creator membership is missing its user or role")
+	}
+	manager := creator
+	if projectManagerUserID != nil {
+		manager, err = tx.Membership.Query().
+			Where(
+				membership.TenantIDEQ(tenantID),
+				membership.UserIDEQ(*projectManagerUserID),
+				membership.StatusEQ(membership.StatusACTIVE),
+				membership.HasRoleWith(
+					role.TenantIDEQ(tenantID),
+					role.CodeEQ(auth.RoleProjectManager),
+				),
+				membership.HasUserWith(user.IsActiveEQ(true)),
+			).
+			WithUser().
+			WithRole().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil, auth.ErrInvalidRole
+		}
+		if err != nil {
+			return nil, fmt.Errorf("find selected project manager membership: %w", err)
+		}
+		if manager.Edges.User == nil || manager.Edges.Role == nil {
+			return nil, errors.New("selected project manager membership is missing its user or role")
+		}
+	} else if creator.Edges.Role.Code != auth.RoleProjectManager {
+		manager = nil
+	}
 
 	if status == "" {
 		status = dto.StatusPlanned
@@ -136,7 +168,19 @@ func (r *Repository) CreateProject(
 		return nil, writeError(err)
 	}
 	created.Edges.CreatedBy = creator
+	if manager != nil {
+		if _, err := tx.ProjectMember.Create().
+			SetTenant(activeTenant).
+			SetProject(created).
+			SetMembership(manager).
+			Save(ctx); err != nil {
+			return nil, fmt.Errorf("assign project manager: %w", err)
+		}
+	}
 	result = projectRecord(created)
+	if manager != nil {
+		result.ProjectManagers = []*ent.User{manager.Edges.User}
+	}
 	if actorUserID, ok := auditrepo.ActorUserID(ctx); ok {
 		if err := auditrepo.RecordTenantEventTxForUser(
 			ctx, tx, tenantID, actorUserID, "project_created",

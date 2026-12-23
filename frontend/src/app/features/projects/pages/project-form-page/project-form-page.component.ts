@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -10,7 +10,10 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
+import { OrganizationApiService } from '../../../organization/data/organization-api.service';
+import type { OrganizationUser } from '../../../organization/models/organization-profile.models';
 import { ProjectsApiService } from '../../data/projects-api.service';
 import type { ProjectPriority, ProjectRequest, ProjectStatus } from '../../models/project.models';
 
@@ -31,8 +34,10 @@ const dateRangeValidator: ValidatorFn = (control: AbstractControl): ValidationEr
 })
 export class ProjectFormPageComponent {
   private readonly api = inject(ProjectsApiService);
+  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly organizationApi = inject(OrganizationApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -40,12 +45,17 @@ export class ProjectFormPageComponent {
   protected readonly editing = signal(this.projectId !== null);
   protected readonly projectLoaded = signal(false);
   protected readonly loading = signal(false);
+  protected readonly projectManagers = signal<OrganizationUser[]>([]);
+  protected readonly projectManagersLoading = signal(false);
+  protected readonly projectManagersError = signal<string | null>(null);
+  protected readonly isOrganizationAdmin = computed(() => this.auth.currentUser()?.role === 'ORGANIZATION_ADMIN');
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly projectForm = this.formBuilder.nonNullable.group(
     {
       name: ['', [Validators.required, Validators.maxLength(200)]],
       description: ['', [Validators.maxLength(10000)]],
+      project_manager_id: [''],
       status: ['PLANNED' as ProjectStatus, [Validators.required]],
       priority: ['MEDIUM' as ProjectPriority, [Validators.required]],
       start_date: [''],
@@ -57,6 +67,9 @@ export class ProjectFormPageComponent {
   constructor() {
     if (this.projectId) {
       this.loadProject(this.projectId);
+    } else if (this.isOrganizationAdmin()) {
+      this.projectForm.controls.project_manager_id.addValidators(Validators.required);
+      this.loadProjectManagers();
     }
   }
 
@@ -74,6 +87,9 @@ export class ProjectFormPageComponent {
       start_date: form.start_date || undefined,
       end_date: form.end_date || undefined,
     };
+    if (!this.editing() && this.isOrganizationAdmin()) {
+      request.project_manager_id = form.project_manager_id;
+    }
     this.submitting.set(true);
     this.errorMessage.set(null);
     const request$ =
@@ -93,6 +109,25 @@ export class ProjectFormPageComponent {
     if (this.projectId) {
       this.loadProject(this.projectId);
     }
+  }
+
+  retryLoadProjectManagers(): void {
+    this.loadProjectManagers();
+  }
+
+  private loadProjectManagers(): void {
+    this.projectManagersLoading.set(true);
+    this.projectManagersError.set(null);
+    this.organizationApi
+      .listProjectManagers()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.projectManagersLoading.set(false)),
+      )
+      .subscribe({
+        next: (managers) => this.projectManagers.set(managers),
+        error: (error: unknown) => this.projectManagersError.set(getApiErrorMessage(error)),
+      });
   }
 
   private loadProject(projectId: string): void {

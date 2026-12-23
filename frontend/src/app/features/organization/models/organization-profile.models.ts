@@ -16,3 +16,18 @@ export interface UpdateOrganizationProfileRequest {
   contact_email: string;
   contact_phone: string;
 }
+
+export interface OrganizationUser {
+  id: string;
+  name: string;
+  email: string;
+  role_code: string;
+  membership_status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface OrganizationUserListResponse {
+  users: OrganizationUser[];
+  page: number;
+  page_size: number;
+  total: number;
+}

@@ -25,6 +25,7 @@ func (a testAuthenticator) Authenticate(context.Context, string) (authdto.Princi
 
 type testOrganizationService struct {
 	listUsersCalls  int
+	listUsersRole   string
 	updateUserCalls int
 }
 
@@ -41,12 +42,14 @@ func (*testOrganizationService) UpdateOrganization(
 }
 
 func (s *testOrganizationService) ListUsers(
-	context.Context,
-	authdto.Principal,
-	int,
-	int,
+	_ context.Context,
+	_ authdto.Principal,
+	_ int,
+	_ int,
+	roleCode string,
 ) (dto.UserListResponse, error) {
 	s.listUsersCalls++
+	s.listUsersRole = roleCode
 	return dto.UserListResponse{
 		Users: []dto.UserResponse{{
 			ID:       uuid.New(),
@@ -119,7 +122,7 @@ func TestOrganizationAdminCanListUsersWithoutExposingPasswordData(t *testing.T) 
 		TenantID: &tenantID,
 	}, service)
 
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/organization/users", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/organization/users?role_code=PROJECT_MANAGER", nil)
 	request.Header.Set("Authorization", "Bearer test-token")
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
@@ -129,6 +132,9 @@ func TestOrganizationAdminCanListUsersWithoutExposingPasswordData(t *testing.T) 
 	}
 	if service.listUsersCalls != 1 {
 		t.Fatalf("ListUsers calls = %d, want 1", service.listUsersCalls)
+	}
+	if service.listUsersRole != auth.RoleProjectManager {
+		t.Fatalf("ListUsers role filter = %q, want %q", service.listUsersRole, auth.RoleProjectManager)
 	}
 	if strings.Contains(recorder.Body.String(), "password") {
 		t.Fatalf("response exposed password-related data: %s", recorder.Body.String())

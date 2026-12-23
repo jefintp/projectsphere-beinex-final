@@ -29,6 +29,34 @@
         <small class="field-hint">Up to 10,000 characters.</small>
       </label>
 
+      @if (!editing() && isOrganizationAdmin()) {
+        <div class="project-manager-field">
+          <label>
+            <span>Project Manager <strong aria-hidden="true">*</strong></span>
+            <select
+              formControlName="project_manager_id"
+              [disabled]="projectManagersLoading() || !!projectManagersError()"
+            >
+              <option value="">Select a Project Manager</option>
+              @for (manager of projectManagers(); track manager.id) {
+                <option [value]="manager.id">{{ manager.name }} ({{ manager.email }})</option>
+              }
+            </select>
+          </label>
+          @if (projectManagersLoading()) {
+            <small class="field-hint" aria-live="polite">Loading active Project Managers...</small>
+          } @else if (projectManagersError(); as message) {
+            <small class="field-error" role="alert">{{ message }}</small>
+            <button class="secondary-button" type="button" (click)="retryLoadProjectManagers()">Try again</button>
+          } @else if (projectManagers().length === 0) {
+            <small class="field-hint">No active Project Managers are available in this organization.</small>
+          }
+          @if (projectForm.controls.project_manager_id.touched && projectForm.controls.project_manager_id.invalid) {
+            <small class="field-error">Choose a Project Manager.</small>
+          }
+        </div>
+      }
+
       <label>
         <span>Status <strong aria-hidden="true">*</strong></span>
         <select formControlName="status">

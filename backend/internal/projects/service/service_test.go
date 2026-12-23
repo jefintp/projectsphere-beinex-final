@@ -15,23 +15,25 @@ import (
 )
 
 type fakeProjectRepository struct {
-	createCalls    int
-	createTenantID uuid.UUID
-	createUserID   uuid.UUID
-	createStatus   string
-	createPriority string
-	listScope      authorization.ProjectScope
-	listFilters    repository.ProjectFilters
-	getCalls       int
-	addMemberCalls int
-	eligibleTenant uuid.UUID
-	eligibleCalls  int
+	createCalls         int
+	createTenantID      uuid.UUID
+	createUserID        uuid.UUID
+	createManagerUserID *uuid.UUID
+	createStatus        string
+	createPriority      string
+	listScope           authorization.ProjectScope
+	listFilters         repository.ProjectFilters
+	getCalls            int
+	addMemberCalls      int
+	eligibleTenant      uuid.UUID
+	eligibleCalls       int
 }
 
 func (r *fakeProjectRepository) CreateProject(
 	_ context.Context,
 	tenantID uuid.UUID,
 	userID uuid.UUID,
+	managerUserID *uuid.UUID,
 	_ string,
 	_ string,
 	status string,
@@ -42,6 +44,7 @@ func (r *fakeProjectRepository) CreateProject(
 	r.createCalls++
 	r.createTenantID = tenantID
 	r.createUserID = userID
+	r.createManagerUserID = managerUserID
 	r.createStatus = status
 	r.createPriority = priority
 	return &repository.ProjectRecord{Project: &ent.Project{
@@ -163,6 +166,42 @@ func TestCreateProjectUsesAuthenticatedTenantAndCreator(t *testing.T) {
 	}
 	if response.TenantID != tenantID {
 		t.Fatalf("response tenant = %s, want %s", response.TenantID, tenantID)
+	}
+
+	selectedManagerID := uuid.New()
+	_, err = service.CreateProject(context.Background(), authdto.Principal{
+		UserID: userID, Role: auth.RoleProjectManager, TenantID: &tenantID,
+	}, dto.CreateProjectRequest{Name: "Cannot choose another manager", ProjectManagerID: &selectedManagerID})
+	if err != auth.ErrInvalidRequest {
+		t.Fatalf("Project Manager choosing another manager error = %v, want invalid request", err)
+	}
+}
+
+func TestOrganizationAdminMustChooseProjectManager(t *testing.T) {
+	repo := &fakeProjectRepository{}
+	tenantID := uuid.New()
+	managerUserID := uuid.New()
+	service := New(repo, fakeProjectAuthorizer{scope: authorization.ProjectScope{TenantID: tenantID}})
+	principal := authdto.Principal{
+		UserID: uuid.New(), Role: auth.RoleOrganizationAdmin, TenantID: &tenantID,
+	}
+
+	_, err := service.CreateProject(context.Background(), principal, dto.CreateProjectRequest{Name: "Missing manager"})
+	if err != auth.ErrInvalidRequest {
+		t.Fatalf("CreateProject() error = %v, want invalid request when manager is missing", err)
+	}
+	if repo.createCalls != 0 {
+		t.Fatal("repository was called before an Organization Admin selected a Project Manager")
+	}
+
+	_, err = service.CreateProject(context.Background(), principal, dto.CreateProjectRequest{
+		Name: "Selected manager", ProjectManagerID: &managerUserID,
+	})
+	if err != nil {
+		t.Fatalf("CreateProject() with selected manager error = %v", err)
+	}
+	if repo.createManagerUserID == nil || *repo.createManagerUserID != managerUserID {
+		t.Fatal("project creation did not pass the selected manager to the repository")
 	}
 }
 

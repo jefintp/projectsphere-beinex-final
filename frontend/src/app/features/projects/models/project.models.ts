@@ -42,6 +42,7 @@ export interface ProjectListQuery {
 export interface ProjectRequest {
   name: string;
   description: string;
+  project_manager_id?: string;
   status: ProjectStatus;
   priority: ProjectPriority;
   start_date?: string;

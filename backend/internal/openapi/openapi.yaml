@@ -224,12 +224,18 @@ paths:
     get:
       tags: [Organization]
       summary: List organization users
-      description: Organization Admin only. Supports pagination with page and page_size.
+      description: Organization Admin only. Supports pagination and filtering to active Project Managers.
       security:
         - BearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
+        - name: role_code
+          in: query
+          description: Filter to active Project Managers for project assignment.
+          schema:
+            type: string
+            enum: [PROJECT_MANAGER]
       responses:
         '200':
           description: Paginated users for the authenticated organization.
@@ -1830,6 +1836,10 @@ components:
         description:
           type: string
           maxLength: 10000
+        project_manager_id:
+          type: string
+          format: uuid
+          description: Required for Organization Admins; Project Managers are assigned automatically when they create a project.
         status:
           type: string
           enum: [PLANNED, ACTIVE, ON_HOLD, COMPLETED, ARCHIVED]

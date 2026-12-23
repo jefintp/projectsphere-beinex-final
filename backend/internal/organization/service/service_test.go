@@ -40,7 +40,7 @@ func (*fakeRepository) UpdateOrganization(
 	return nil, nil
 }
 
-func (*fakeRepository) ListUsers(context.Context, uuid.UUID, int, int) ([]*repository.ManagedUser, int, error) {
+func (*fakeRepository) ListUsers(context.Context, uuid.UUID, int, int, string) ([]*repository.ManagedUser, int, error) {
 	return nil, 0, nil
 }
 

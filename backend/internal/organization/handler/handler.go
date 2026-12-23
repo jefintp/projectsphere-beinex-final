@@ -17,7 +17,13 @@ import (
 type OrganizationService interface {
 	GetOrganization(ctx context.Context, principal authdto.Principal) (dto.OrganizationResponse, error)
 	UpdateOrganization(ctx context.Context, principal authdto.Principal, request dto.UpdateOrganizationRequest) (dto.OrganizationResponse, error)
-	ListUsers(ctx context.Context, principal authdto.Principal, page, pageSize int) (dto.UserListResponse, error)
+	ListUsers(
+		ctx context.Context,
+		principal authdto.Principal,
+		page,
+		pageSize int,
+		roleCode string,
+	) (dto.UserListResponse, error)
 	CreateUser(ctx context.Context, principal authdto.Principal, request dto.CreateUserRequest) (dto.UserResponse, error)
 	UpdateUser(ctx context.Context, principal authdto.Principal, userID uuid.UUID, request dto.UpdateUserRequest) (dto.UserResponse, error)
 	ChangeUserRole(ctx context.Context, principal authdto.Principal, userID uuid.UUID, request dto.ChangeUserRoleRequest) (dto.UserResponse, error)
@@ -74,7 +80,12 @@ func (h *Handler) ListUsers(c *gin.Context) {
 	if !ok {
 		return
 	}
-	users, err := h.service.ListUsers(c.Request.Context(), principal, page, pageSize)
+	roleCode := c.Query("role_code")
+	if roleCode != "" && roleCode != auth.RoleProjectManager {
+		transport.WriteError(c, auth.ErrInvalidRequest)
+		return
+	}
+	users, err := h.service.ListUsers(c.Request.Context(), principal, page, pageSize, roleCode)
 	if err != nil {
 		transport.WriteError(c, err)
 		return

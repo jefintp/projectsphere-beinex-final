@@ -30,15 +30,19 @@ const (
 )
 
 type CreateProjectRequest struct {
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	Status      string  `json:"status,omitempty"`
-	Priority    string  `json:"priority,omitempty"`
-	StartDate   *string `json:"start_date,omitempty"`
-	EndDate     *string `json:"end_date,omitempty"`
+	Name             string     `json:"name"`
+	Description      string     `json:"description"`
+	ProjectManagerID *uuid.UUID `json:"project_manager_id,omitempty"`
+	Status           string     `json:"status,omitempty"`
+	Priority         string     `json:"priority,omitempty"`
+	StartDate        *string    `json:"start_date,omitempty"`
+	EndDate          *string    `json:"end_date,omitempty"`
 }
 
 func (r CreateProjectRequest) Validate() error {
+	if r.ProjectManagerID != nil && *r.ProjectManagerID == uuid.Nil {
+		return errors.New("project_manager_id must be a valid user ID")
+	}
 	if err := validateProjectFields(r.Name, r.Description, r.Status, r.Priority, r.StartDate, r.EndDate, true); err != nil {
 		return err
 	}

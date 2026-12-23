@@ -19,7 +19,7 @@ import (
 type Repository interface {
 	GetOrganization(context.Context, uuid.UUID) (*ent.Tenant, error)
 	UpdateOrganization(context.Context, uuid.UUID, string, string, string, string) (*ent.Tenant, error)
-	ListUsers(context.Context, uuid.UUID, int, int) ([]*repository.ManagedUser, int, error)
+	ListUsers(context.Context, uuid.UUID, int, int, string) ([]*repository.ManagedUser, int, error)
 	CreateUser(context.Context, uuid.UUID, string, string, string, string) (*repository.ManagedUser, error)
 	UpdateUser(context.Context, uuid.UUID, uuid.UUID, string, string) (*repository.ManagedUser, error)
 	ChangeUserRole(context.Context, uuid.UUID, uuid.UUID, string) (*repository.ManagedUser, error)
@@ -78,8 +78,12 @@ func (s *Service) ListUsers(
 	principal authdto.Principal,
 	page int,
 	pageSize int,
+	roleCode string,
 ) (dto.UserListResponse, error) {
 	if err := dto.ValidatePagination(page, pageSize); err != nil {
+		return dto.UserListResponse{}, auth.ErrInvalidRequest
+	}
+	if roleCode != "" && roleCode != auth.RoleProjectManager {
 		return dto.UserListResponse{}, auth.ErrInvalidRequest
 	}
 	tenantID, err := organizationAdminTenant(principal)
@@ -87,7 +91,7 @@ func (s *Service) ListUsers(
 		return dto.UserListResponse{}, err
 	}
 	offset := (page - 1) * pageSize
-	users, total, err := s.repository.ListUsers(ctx, tenantID, offset, pageSize)
+	users, total, err := s.repository.ListUsers(ctx, tenantID, offset, pageSize, roleCode)
 	if err != nil {
 		return dto.UserListResponse{}, publicOrInternal(err)
 	}

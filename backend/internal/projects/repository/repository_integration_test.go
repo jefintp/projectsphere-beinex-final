@@ -85,6 +85,7 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	tenantIDs = append(tenantIDs, tenantB.ID)
 	emailA := "project-a-" + uuid.NewString() + "@integration.test"
 	emailB := "project-b-" + uuid.NewString() + "@integration.test"
+	emailC := "project-c-" + uuid.NewString() + "@integration.test"
 	userA, err := client.User.Create().
 		SetName("Project User A").
 		SetEmail(emailA).
@@ -103,6 +104,15 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 		t.Fatalf("create User B: %v", err)
 	}
 	userIDs = append(userIDs, userB.ID)
+	userC, err := client.User.Create().
+		SetName("Project User C").
+		SetEmail(emailC).
+		SetPasswordHash("integration-test-hash").
+		Save(ctx)
+	if err != nil {
+		t.Fatalf("create User C: %v", err)
+	}
+	userIDs = append(userIDs, userC.ID)
 	roleA, err := client.Role.Create().
 		SetTenant(tenantA).
 		SetCode(auth.RoleProjectManager).
@@ -121,7 +131,16 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create organization B role: %v", err)
 	}
-	memberA, err := client.Membership.Create().
+	teamMemberRoleA, err := client.Role.Create().
+		SetTenant(tenantA).
+		SetCode(auth.RoleTeamMember).
+		SetName("Team Member").
+		SetIsSystem(true).
+		Save(ctx)
+	if err != nil {
+		t.Fatalf("create organization A team member role: %v", err)
+	}
+	_, err = client.Membership.Create().
 		SetTenant(tenantA).
 		SetUser(userA).
 		SetRole(roleA).
@@ -137,10 +156,18 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create organization B membership: %v", err)
 	}
+	memberC, err := client.Membership.Create().
+		SetTenant(tenantA).
+		SetUser(userC).
+		SetRole(teamMemberRoleA).
+		Save(ctx)
+	if err != nil {
+		t.Fatalf("create organization A Team Member membership: %v", err)
+	}
 
 	repository := New(client)
 	created, err := repository.CreateProject(
-		ctx, tenantA.ID, userA.ID, "Project A", "Tenant-scoped project",
+		ctx, tenantA.ID, userA.ID, nil, "Project A", "Tenant-scoped project",
 		dto.StatusActive, dto.PriorityHigh, nil, nil,
 	)
 	if err != nil {
@@ -149,8 +176,19 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	if created.Creator == nil || created.Creator.ID != userA.ID {
 		t.Fatal("project creator was not recorded from the tenant membership")
 	}
+	if len(created.ProjectManagers) != 1 || created.ProjectManagers[0].ID != userA.ID {
+		t.Fatalf("project managers = %+v, want creator User A", created.ProjectManagers)
+	}
+	initialMembers, initialMemberTotal, err := repository.ListMembers(ctx, tenantA.ID, created.Project.ID, 0, 20)
+	if err != nil {
+		t.Fatalf("list project creator membership: %v", err)
+	}
+	if initialMemberTotal != 1 || len(initialMembers) != 1 ||
+		initialMembers[0].User.ID != userA.ID || initialMembers[0].RoleCode != auth.RoleProjectManager {
+		t.Fatalf("initial project members = %+v (total %d), want creator User A as Project Manager", initialMembers, initialMemberTotal)
+	}
 	second, err := repository.CreateProject(
-		ctx, tenantA.ID, userA.ID, "Project A2", "", dto.StatusPlanned, dto.PriorityMedium, nil, nil,
+		ctx, tenantA.ID, userA.ID, nil, "Project A2", "", dto.StatusPlanned, dto.PriorityMedium, nil, nil,
 	)
 	if err != nil {
 		t.Fatalf("create second organization A project: %v", err)
@@ -171,8 +209,8 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list eligible organization A project members: %v", err)
 	}
-	if eligibleTotal != 1 || len(eligible) != 1 || eligible[0].User.ID != userA.ID {
-		t.Fatalf("eligible members = %+v (total %d), want only same-tenant User A", eligible, eligibleTotal)
+	if eligibleTotal != 1 || len(eligible) != 1 || eligible[0].User.ID != userC.ID {
+		t.Fatalf("eligible members = %+v (total %d), want only unassigned same-tenant User C", eligible, eligibleTotal)
 	}
 	if _, err := client.Project.Create().
 		SetTenant(tenantA).
@@ -182,20 +220,20 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 		t.Fatal("database accepted a project whose creator membership belongs to another tenant")
 	}
 
-	added, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userA.ID)
+	added, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userC.ID)
 	if err != nil {
 		t.Fatalf("add same-tenant project member: %v", err)
 	}
-	if added.User.ID != userA.ID {
-		t.Fatalf("added member user = %s, want %s", added.User.ID, userA.ID)
+	if added.User.ID != userC.ID {
+		t.Fatalf("added member user = %s, want %s", added.User.ID, userC.ID)
 	}
-	if _, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userA.ID); !errors.Is(err, auth.ErrProjectMemberConflict) {
+	if _, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userC.ID); !errors.Is(err, auth.ErrProjectMemberConflict) {
 		t.Fatalf("duplicate project member error = %v, want conflict", err)
 	}
-	if err := repository.RemoveMember(ctx, tenantA.ID, created.Project.ID, userA.ID); err != nil {
+	if err := repository.RemoveMember(ctx, tenantA.ID, created.Project.ID, userC.ID); err != nil {
 		t.Fatalf("remove project member: %v", err)
 	}
-	reactivated, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userA.ID)
+	reactivated, err := repository.AddMember(ctx, tenantA.ID, created.Project.ID, userC.ID)
 	if err != nil {
 		t.Fatalf("re-add inactive project member: %v", err)
 	}
@@ -203,7 +241,7 @@ func TestPostgresProjectTenantIsolationAndMembership(t *testing.T) {
 		t.Fatal("re-adding a removed member created a duplicate membership row")
 	}
 
-	memberID := memberA.ID
+	memberID := memberC.ID
 	listed, total, err := repository.ListProjects(ctx, authorization.ProjectScope{
 		TenantID: tenantA.ID, MembershipID: &memberID,
 	}, ProjectFilters{Search: "project", SortBy: "name", SortOrder: "asc", Limit: 20})

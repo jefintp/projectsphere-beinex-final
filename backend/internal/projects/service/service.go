@@ -20,6 +20,7 @@ type Repository interface {
 		context.Context,
 		uuid.UUID,
 		uuid.UUID,
+		*uuid.UUID,
 		string,
 		string,
 		string,
@@ -77,6 +78,16 @@ func (s *Service) CreateProject(
 	if err := canManageProjects(principal); err != nil {
 		return dto.ProjectResponse{}, err
 	}
+	switch principal.Role {
+	case auth.RoleOrganizationAdmin:
+		if request.ProjectManagerID == nil {
+			return dto.ProjectResponse{}, auth.ErrInvalidRequest
+		}
+	case auth.RoleProjectManager:
+		if request.ProjectManagerID != nil {
+			return dto.ProjectResponse{}, auth.ErrInvalidRequest
+		}
+	}
 	scope, err := s.authorizer.ProjectScopeFor(ctx, principal)
 	if err != nil {
 		return dto.ProjectResponse{}, err
@@ -102,6 +113,7 @@ func (s *Service) CreateProject(
 		ctx,
 		scope.TenantID,
 		principal.UserID,
+		request.ProjectManagerID,
 		strings.TrimSpace(request.Name),
 		strings.TrimSpace(request.Description),
 		status,
