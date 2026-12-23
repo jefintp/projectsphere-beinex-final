@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { debounceTime, finalize } from 'rxjs';
+import { EMPTY, Subject, catchError, finalize, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { ProjectsApiService } from '../../../projects/data/projects-api.service';
@@ -50,6 +50,7 @@ export class TasksPageComponent {
   private readonly projectsApi = inject(ProjectsApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly tasksApi = inject(TaskApiService);
+  private readonly taskListRequests = new Subject<{ page: number; delay: number }>();
 
   protected readonly tasks = signal<Task[]>([]);
   protected readonly projects = signal<Project[]>([]);
@@ -88,14 +89,39 @@ export class TasksPageComponent {
       this.successMessage.set('The task was deleted.');
     }
     this.loadProjects();
+    this.taskListRequests
+      .pipe(
+        switchMap(({ page, delay }) => {
+          this.loading.set(true);
+          this.errorMessage.set(null);
+          return (delay > 0 ? timer(delay) : of(0)).pipe(
+            switchMap(() => {
+              if (!this.filters.valid) {
+                this.filters.markAllAsTouched();
+                return EMPTY;
+              }
+              return this.tasksApi.listTasks(this.createTaskListQuery(page));
+            }),
+            catchError((error: unknown) => {
+              this.errorMessage.set(getApiErrorMessage(error));
+              return EMPTY;
+            }),
+            finalize(() => this.loading.set(false)),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (response) => {
+          this.tasks.set(response.tasks);
+          this.total.set(response.total);
+          this.page.set(response.page);
+        },
+      });
+    this.filters.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.taskListRequests.next({ page: 1, delay: 450 }));
     this.loadTasks();
-    this.filters.valueChanges.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (this.filters.valid) {
-        this.loadTasks(1);
-      } else {
-        this.filters.markAllAsTouched();
-      }
-    });
   }
 
   onProjectFilterChange(): void {
@@ -109,13 +135,13 @@ export class TasksPageComponent {
   }
 
   loadTasks(page = this.page()): void {
-    if (!this.filters.valid) {
-      this.filters.markAllAsTouched();
-      return;
-    }
+    this.taskListRequests.next({ page, delay: 0 });
+  }
+
+  private createTaskListQuery(page: number): TaskListQuery {
     const values = this.filters.getRawValue();
     const sort = taskSortOptions[values.sort];
-    const query: TaskListQuery = {
+    return {
       q: values.q.trim() || undefined,
       project_id: values.project_id || undefined,
       status: (values.status || undefined) as TaskStatus | undefined,
@@ -128,22 +154,6 @@ export class TasksPageComponent {
       page,
       page_size: this.pageSize,
     };
-    this.loading.set(true);
-    this.errorMessage.set(null);
-    this.tasksApi
-      .listTasks(query)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loading.set(false)),
-      )
-      .subscribe({
-        next: (response) => {
-          this.tasks.set(response.tasks);
-          this.total.set(response.total);
-          this.page.set(response.page);
-        },
-        error: (error: unknown) => this.errorMessage.set(getApiErrorMessage(error)),
-      });
   }
 
   changePage(page: number): void {

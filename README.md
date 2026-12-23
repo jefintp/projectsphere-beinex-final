@@ -252,6 +252,30 @@ npm run test:e2e
 
 Live E2E requires migrated PostgreSQL and running frontend/API services. See [Test cases and results](docs/TEST_RESULTS.md).
 
+## Lighthouse performance audits
+
+Prerequisites: Node.js 22.19 or newer and npm 11.6.0. From `frontend/`, install dependencies (Puppeteer downloads
+Chrome) and run the audit:
+
+```powershell
+npm ci --include=optional
+npm run audit:lighthouse
+```
+
+The command builds the production Angular app and serves that build locally; it does not use `ng serve`. Three Lighthouse
+passes are run for each route and device: the public home page (`/`) and login page (`/login`), on mobile and desktop.
+No sign-in is required. Protected pages (`/dashboard`, `/projects`, and `/tasks`) are excluded because the current E2E
+setup creates accounts dynamically through a live API and requires a migrated database; it does not provide a dedicated
+Lighthouse test account or isolated backend fixture.
+
+Full HTML and JSON reports for each pass, plus the median summary, are saved under `frontend/lighthouse-reports/`, which
+is ignored by Git. In GitHub Actions, find the **Latest Lighthouse run** table in the Lighthouse job summary and download
+the full reports from its `lighthouse-reports` artifact. README results are not rewritten by audit runs.
+
+Scores and LCP, CLS, and TBT are Lighthouse lab measurements and vary by runner and emulated device; they are not
+production-user telemetry. TBT is not real-user INP. The first CI run is a baseline; no arbitrary score thresholds are
+used to fail the audit.
+
 ## API documentation
 
 - Embedded OpenAPI: [backend/internal/openapi/openapi.yaml](backend/internal/openapi/openapi.yaml)

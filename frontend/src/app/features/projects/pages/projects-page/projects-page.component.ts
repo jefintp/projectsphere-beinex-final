@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { debounceTime, finalize } from 'rxjs';
+import { EMPTY, Subject, catchError, finalize, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { ProjectsApiService } from '../../data/projects-api.service';
@@ -36,6 +36,7 @@ export class ProjectsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly listRequests = new Subject<{ page: number; delay: number }>();
 
   protected readonly projects = signal<Project[]>([]);
   protected readonly loading = signal(false);
@@ -61,16 +62,46 @@ export class ProjectsPageComponent {
   });
 
   constructor() {
+    this.listRequests
+      .pipe(
+        switchMap(({ page, delay }) => {
+          this.loading.set(true);
+          this.errorMessage.set(null);
+          return (delay > 0 ? timer(delay) : of(0)).pipe(
+            switchMap(() => this.api.listProjects(this.createListQuery(page))),
+            catchError((error: unknown) => {
+              this.errorMessage.set(getApiErrorMessage(error));
+              return EMPTY;
+            }),
+            finalize(() => this.loading.set(false)),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (response) => {
+          this.projects.set(response.projects);
+          this.total.set(response.total);
+          this.page.set(response.page);
+        },
+      });
     this.filters.valueChanges
-      .pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.loadProjects(1));
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.listRequests.next({ page: 1, delay: 450 }));
     this.loadProjects();
   }
 
   loadProjects(page = this.page(), preserveSuccess = false): void {
+    this.listRequests.next({ page, delay: 0 });
+    if (!preserveSuccess) {
+      this.successMessage.set(null);
+    }
+  }
+
+  private createListQuery(page: number): ProjectListQuery {
     const values = this.filters.getRawValue();
     const sort = projectSortOptions[values.sort];
-    const query: ProjectListQuery = {
+    return {
       q: values.q.trim() || undefined,
       status: (values.status || undefined) as ProjectStatus | undefined,
       priority: (values.priority || undefined) as ProjectPriority | undefined,
@@ -79,25 +110,6 @@ export class ProjectsPageComponent {
       page,
       page_size: this.pageSize,
     };
-    this.loading.set(true);
-    this.errorMessage.set(null);
-    if (!preserveSuccess) {
-      this.successMessage.set(null);
-    }
-    this.api
-      .listProjects(query)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loading.set(false)),
-      )
-      .subscribe({
-        next: (response) => {
-          this.projects.set(response.projects);
-          this.total.set(response.total);
-          this.page.set(response.page);
-        },
-        error: (error: unknown) => this.errorMessage.set(getApiErrorMessage(error)),
-      });
   }
 
   hasActiveFilters(): boolean {

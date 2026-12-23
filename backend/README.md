@@ -476,6 +476,12 @@ go test ./...
 go vet ./...
 ```
 
+To start a temporary PostgreSQL 16 container, apply migrations, and run the full backend suite (from `backend/`):
+
+```powershell
+.\scripts\test-with-postgres.ps1
+```
+
 The PostgreSQL API workflow and repository/tenant-isolation integration tests require a **disposable, migrated**
 PostgreSQL database. Point the normal `DB_*` settings at that database and set `PROJECTSPHERE_TEST_DATABASE_URL` to
 its PostgreSQL connection URL before running tests. Without it, those integration tests skip; unit and route tests still

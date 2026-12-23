@@ -89,7 +89,7 @@ describe('ProjectsPageComponent', () => {
     sort.value = 'name-asc';
     sort.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     fixture.detectChanges();
 
     const searchRequest = http.expectOne(

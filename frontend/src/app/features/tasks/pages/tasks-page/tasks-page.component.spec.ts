@@ -112,7 +112,7 @@ describe('TasksPageComponent', () => {
     sort.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     fixture.detectChanges();
     const filteredRequest = http.expectOne(
       (request) =>
@@ -161,7 +161,7 @@ describe('TasksPageComponent', () => {
 
     expect(dueAfter.getAttribute('max')).toBe('2026-07-15');
     expect(dueBefore.getAttribute('min')).toBe('2026-07-15');
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     http
       .expectOne(
         (request) =>
@@ -177,12 +177,62 @@ describe('TasksPageComponent', () => {
     expect(dueAfter.getAttribute('max')).toBe('2026-07-15');
     expect(dueBefore.getAttribute('min')).toBe('2026-07-16');
 
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain(
       'The “due on or after” date must not be after the “due on or before” date.',
     );
     http.expectNone((request) => request.url === 'http://localhost:8080/api/v1/tasks');
+  });
+
+  it('cancels an in-flight list request as soon as a newer search starts', async () => {
+    const fixture = TestBed.createComponent(TasksPageComponent);
+    fixture.detectChanges();
+
+    http
+      .expectOne((request) => request.url === 'http://localhost:8080/api/v1/projects')
+      .flush({ projects: [], page: 1, page_size: 100, total: 0 });
+    http
+      .expectOne((request) => request.url === 'http://localhost:8080/api/v1/tasks')
+      .flush({ tasks: [], page: 1, page_size: 10, total: 0 });
+
+    const search = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'first';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    const firstRequest = http.expectOne(
+      (request) => request.url === 'http://localhost:8080/api/v1/tasks' && request.params.get('q') === 'first',
+    );
+    search.value = 'newer';
+    search.dispatchEvent(new Event('input'));
+    expect(firstRequest.cancelled).toBe(true);
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const newerRequest = http.expectOne(
+      (request) => request.url === 'http://localhost:8080/api/v1/tasks' && request.params.get('q') === 'newer',
+    );
+    newerRequest.flush({
+      tasks: [
+        {
+          id: 'new-task',
+          tenant_id: 'tenant-1',
+          project_id: 'project-1',
+          title: 'Newest result',
+          description: '',
+          status: 'OPEN',
+          priority: 'MEDIUM',
+          assigned_user_id: null,
+          created_at: '2026-07-01T10:00:00Z',
+          updated_at: '2026-07-02T10:00:00Z',
+        },
+      ],
+      page: 1,
+      page_size: 10,
+      total: 1,
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Newest result');
   });
 
   it('shows accessible icon actions to Organization Admins', () => {
