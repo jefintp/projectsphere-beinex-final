@@ -134,7 +134,7 @@ func TestPostgresTenantIsolationAcrossOrganizations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create User B: %v", err)
 	}
-	_, err = fixtureClient.Membership.Create().
+	managerMembershipA, err := fixtureClient.Membership.Create().
 		SetTenant(tenantA).
 		SetUser(userA).
 		SetRole(roleA).
@@ -165,12 +165,26 @@ func TestPostgresTenantIsolationAcrossOrganizations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create Project A: %v", err)
 	}
+	unassignedProjectA, err := fixtureClient.Project.Create().
+		SetTenant(tenantA).
+		SetName("Unassigned Project A").
+		Save(ctx)
+	if err != nil {
+		t.Fatalf("create unassigned Project A: %v", err)
+	}
 	projectB, err := fixtureClient.Project.Create().
 		SetTenant(tenantB).
 		SetName("Project B").
 		Save(ctx)
 	if err != nil {
 		t.Fatalf("create Project B: %v", err)
+	}
+	if _, err := fixtureClient.ProjectMember.Create().
+		SetTenant(tenantA).
+		SetProject(projectA).
+		SetMembership(managerMembershipA).
+		Save(ctx); err != nil {
+		t.Fatalf("add User A to Project A: %v", err)
 	}
 	if _, err := fixtureClient.ProjectMember.Create().
 		SetTenant(tenantA).
@@ -194,6 +208,14 @@ func TestPostgresTenantIsolationAcrossOrganizations(t *testing.T) {
 		Save(ctx)
 	if err != nil {
 		t.Fatalf("create Task A: %v", err)
+	}
+	unassignedTaskA, err := fixtureClient.Task.Create().
+		SetTenant(tenantA).
+		SetProject(unassignedProjectA).
+		SetTitle("Unassigned Task A").
+		Save(ctx)
+	if err != nil {
+		t.Fatalf("create unassigned Task A: %v", err)
 	}
 	taskB, err := fixtureClient.Task.Create().
 		SetTenant(tenantB).
@@ -221,11 +243,17 @@ func TestPostgresTenantIsolationAcrossOrganizations(t *testing.T) {
 	if err := authorizer.CanAccessProject(ctx, principalA, projectA.ID); err != nil {
 		t.Fatalf("User A could not access Project A: %v", err)
 	}
+	if err := authorizer.CanAccessProject(ctx, principalA, unassignedProjectA.ID); !errors.Is(err, auth.ErrNotFound) {
+		t.Fatalf("User A unassigned project access error = %v, want not found", err)
+	}
 	if err := authorizer.CanAccessProject(ctx, principalA, projectB.ID); !errors.Is(err, auth.ErrNotFound) {
 		t.Fatalf("User A cross-tenant project access error = %v, want not found", err)
 	}
 	if err := authorizer.CanAccessTask(ctx, principalA, taskB.ID); !errors.Is(err, auth.ErrNotFound) {
 		t.Fatalf("User A cross-tenant task access error = %v, want not found", err)
+	}
+	if err := authorizer.CanAccessTask(ctx, principalA, unassignedTaskA.ID); !errors.Is(err, auth.ErrNotFound) {
+		t.Fatalf("User A unassigned task access error = %v, want not found", err)
 	}
 
 	projectIDs, err := mustProjectsFor(t, authorizer, ctx, principalA).IDs(ctx)

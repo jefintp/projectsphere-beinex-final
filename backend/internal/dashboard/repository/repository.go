@@ -165,17 +165,19 @@ func (r *Repository) countMembersByRole(ctx context.Context, tenantID uuid.UUID,
 
 func (r *Repository) ProjectManagerSummary(
 	ctx context.Context,
+	managerUserID uuid.UUID,
 	projectScope authorization.ProjectScope,
 	taskScope authorization.TaskScope,
 ) (dto.ProjectManagerMetrics, error) {
+	managedProjectPredicates := projectManagerProjectPredicates(projectScope.TenantID, managerUserID)
 	managedProjects, err := r.client.Project.Query().
-		Where(project.TenantIDEQ(projectScope.TenantID)).
+		Where(managedProjectPredicates...).
 		Count(ctx)
 	if err != nil {
 		return dto.ProjectManagerMetrics{}, fmt.Errorf("count managed projects: %w", err)
 	}
 	projectRecords, err := r.client.Project.Query().
-		Where(project.TenantIDEQ(projectScope.TenantID)).
+		Where(managedProjectPredicates...).
 		Order(project.ByUpdatedAt(sql.OrderDesc())).
 		Limit(maxProjectProgress).
 		All(ctx)
@@ -229,6 +231,7 @@ func (r *Repository) ProjectManagerSummary(
 	}
 
 	tasksAssignedToTeamMembers, err := r.countTasks(ctx, taskScope.TenantID, nil,
+		task.HasProjectWith(managedProjectPredicates...),
 		task.HasAssigneeWith(
 			membership.TenantIDEQ(taskScope.TenantID),
 			membership.StatusEQ(membership.StatusACTIVE),
@@ -244,13 +247,20 @@ func (r *Repository) ProjectManagerSummary(
 	}
 	today := utcDate(time.Now())
 	overdueTasks, err := r.countTasks(ctx, taskScope.TenantID, nil,
+		task.HasProjectWith(managedProjectPredicates...),
 		task.DueDateLT(today),
 		task.StatusNEQ(task.StatusCOMPLETED),
 	)
 	if err != nil {
 		return dto.ProjectManagerMetrics{}, fmt.Errorf("count overdue tasks: %w", err)
 	}
-	pendingTasks, err := r.countTasks(ctx, taskScope.TenantID, nil, task.StatusEQ(task.StatusTODO))
+	pendingTasks, err := r.countTasks(
+		ctx,
+		taskScope.TenantID,
+		nil,
+		task.HasProjectWith(managedProjectPredicates...),
+		task.StatusEQ(task.StatusTODO),
+	)
 	if err != nil {
 		return dto.ProjectManagerMetrics{}, fmt.Errorf("count pending tasks: %w", err)
 	}
@@ -262,6 +272,30 @@ func (r *Repository) ProjectManagerSummary(
 		OverdueTasks:               overdueTasks,
 		PendingTasks:               pendingTasks,
 	}, nil
+}
+
+func projectManagerProjectPredicates(tenantID, managerUserID uuid.UUID) []predicate.Project {
+	managerMembershipPredicates := []predicate.Membership{
+		membership.TenantIDEQ(tenantID),
+		membership.UserIDEQ(managerUserID),
+		membership.StatusEQ(membership.StatusACTIVE),
+		membership.HasRoleWith(
+			role.TenantIDEQ(tenantID),
+			role.CodeEQ(auth.RoleProjectManager),
+		),
+	}
+
+	return []predicate.Project{
+		project.TenantIDEQ(tenantID),
+		project.Or(
+			project.HasProjectMembersWith(
+				projectmember.TenantIDEQ(tenantID),
+				projectmember.StatusEQ(projectmember.StatusACTIVE),
+				projectmember.HasMembershipWith(managerMembershipPredicates...),
+			),
+			project.HasCreatedByWith(managerMembershipPredicates...),
+		),
+	}
 }
 
 func (r *Repository) TeamMemberSummary(

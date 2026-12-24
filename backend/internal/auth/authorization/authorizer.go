@@ -26,8 +26,9 @@ type ProjectScope struct {
 }
 
 type TaskScope struct {
-	TenantID     uuid.UUID
-	MembershipID *uuid.UUID
+	TenantID                   uuid.UUID
+	MembershipID               *uuid.UUID
+	ProjectManagerMembershipID *uuid.UUID
 }
 
 func New(client *ent.Client) *Authorizer {
@@ -90,9 +91,9 @@ func (a *Authorizer) ProjectScopeFor(ctx context.Context, principal dto.Principa
 		return ProjectScope{}, err
 	}
 	switch principal.Role {
-	case auth.RoleOrganizationAdmin, auth.RoleProjectManager:
+	case auth.RoleOrganizationAdmin:
 		return ProjectScope{TenantID: tenantID}, nil
-	case auth.RoleTeamMember:
+	case auth.RoleProjectManager, auth.RoleTeamMember:
 		membershipID := member.ID
 		return ProjectScope{TenantID: tenantID, MembershipID: &membershipID}, nil
 	default:
@@ -109,6 +110,13 @@ func (a *Authorizer) TasksFor(ctx context.Context, principal dto.Principal) (*en
 		task.TenantIDEQ(scope.TenantID),
 		task.HasProjectWith(project.TenantIDEQ(scope.TenantID)),
 	)
+	if scope.ProjectManagerMembershipID != nil {
+		query = query.Where(task.HasProjectWith(project.HasProjectMembersWith(
+			projectmember.TenantIDEQ(scope.TenantID),
+			projectmember.MembershipIDEQ(*scope.ProjectManagerMembershipID),
+			projectmember.StatusEQ(projectmember.StatusACTIVE),
+		)))
+	}
 	if scope.MembershipID != nil {
 		query = query.Where(
 			task.AssignedMembershipIDEQ(*scope.MembershipID),
@@ -132,8 +140,11 @@ func (a *Authorizer) TaskScopeFor(ctx context.Context, principal dto.Principal) 
 		return TaskScope{}, err
 	}
 	switch principal.Role {
-	case auth.RoleOrganizationAdmin, auth.RoleProjectManager:
+	case auth.RoleOrganizationAdmin:
 		return TaskScope{TenantID: tenantID}, nil
+	case auth.RoleProjectManager:
+		membershipID := member.ID
+		return TaskScope{TenantID: tenantID, ProjectManagerMembershipID: &membershipID}, nil
 	case auth.RoleTeamMember:
 		membershipID := member.ID
 		return TaskScope{TenantID: tenantID, MembershipID: &membershipID}, nil

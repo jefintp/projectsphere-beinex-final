@@ -15,6 +15,7 @@ import (
 type dashboardRepository struct {
 	called       string
 	tenantID     uuid.UUID
+	managerID    uuid.UUID
 	projectScope authorization.ProjectScope
 	taskScope    authorization.TaskScope
 	err          error
@@ -36,10 +37,12 @@ func (r *dashboardRepository) OrganizationAdminSummary(
 
 func (r *dashboardRepository) ProjectManagerSummary(
 	_ context.Context,
+	managerID uuid.UUID,
 	projectScope authorization.ProjectScope,
 	taskScope authorization.TaskScope,
 ) (dto.ProjectManagerMetrics, error) {
 	r.called = "project_manager"
+	r.managerID = managerID
 	r.projectScope = projectScope
 	r.taskScope = taskScope
 	return dto.ProjectManagerMetrics{ManagedProjects: 2}, r.err
@@ -139,21 +142,29 @@ func TestGetPassesTeamMemberTaskMembershipScope(t *testing.T) {
 
 func TestGetPassesProjectManagerScopesToRepository(t *testing.T) {
 	tenantID := uuid.New()
+	managerID := uuid.New()
 	repository := &dashboardRepository{}
 	service := New(repository, dashboardAuthorizer{
 		projectScope: authorization.ProjectScope{TenantID: tenantID},
 		taskScope:    authorization.TaskScope{TenantID: tenantID},
 	})
 
-	response, err := service.Get(context.Background(), authdto.Principal{Role: auth.RoleProjectManager})
+	response, err := service.Get(context.Background(), authdto.Principal{
+		UserID: managerID,
+		Role:   auth.RoleProjectManager,
+	})
 	if err != nil {
 		t.Fatalf("Get() error = %v", err)
 	}
-	if repository.projectScope.TenantID != tenantID || repository.taskScope.TenantID != tenantID {
+	if repository.managerID != managerID ||
+		repository.projectScope.TenantID != tenantID ||
+		repository.taskScope.TenantID != tenantID {
 		t.Fatalf(
-			"repository scopes = project %+v, task %+v; want authorized tenant %s",
+			"repository manager = %s, scopes = project %+v, task %+v; want manager %s and authorized tenant %s",
+			repository.managerID,
 			repository.projectScope,
 			repository.taskScope,
+			managerID,
 			tenantID,
 		)
 	}

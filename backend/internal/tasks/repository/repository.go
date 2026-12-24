@@ -495,6 +495,13 @@ func (r *Repository) taskQuery(
 		taskmodel.TenantIDEQ(scope.TenantID),
 		taskmodel.HasProjectWith(project.TenantIDEQ(scope.TenantID)),
 	}
+	if scope.ProjectManagerMembershipID != nil {
+		predicates = append(predicates, taskmodel.HasProjectWith(project.HasProjectMembersWith(
+			projectmember.TenantIDEQ(scope.TenantID),
+			projectmember.MembershipIDEQ(*scope.ProjectManagerMembershipID),
+			projectmember.StatusEQ(projectmember.StatusACTIVE),
+		)))
+	}
 	if scope.MembershipID != nil {
 		predicates = append(predicates,
 			taskmodel.AssignedMembershipIDEQ(*scope.MembershipID),

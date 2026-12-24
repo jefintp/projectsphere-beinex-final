@@ -16,6 +16,7 @@ type Repository interface {
 	OrganizationAdminSummary(context.Context, uuid.UUID) (dto.OrganizationAdminMetrics, error)
 	ProjectManagerSummary(
 		context.Context,
+		uuid.UUID,
 		authorization.ProjectScope,
 		authorization.TaskScope,
 	) (dto.ProjectManagerMetrics, error)
@@ -63,7 +64,7 @@ func (s *Service) Get(ctx context.Context, principal authdto.Principal) (dto.Res
 		if err != nil {
 			return dto.Response{}, publicOrInternal(err)
 		}
-		metrics, err := s.repository.ProjectManagerSummary(ctx, projectScope, taskScope)
+		metrics, err := s.repository.ProjectManagerSummary(ctx, principal.UserID, projectScope, taskScope)
 		if err != nil {
 			return dto.Response{}, auth.Internal(err)
 		}

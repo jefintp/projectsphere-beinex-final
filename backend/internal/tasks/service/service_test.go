@@ -20,6 +20,7 @@ type fakeTaskRepository struct {
 	createUserID   uuid.UUID
 	createCalls    int
 	listCalls      int
+	listScope      authorization.TaskScope
 	listFilters    repository.TaskFilters
 	getCalls       int
 	record         *repository.TaskRecord
@@ -48,10 +49,11 @@ func (r *fakeTaskRepository) CreateTask(
 
 func (r *fakeTaskRepository) ListTasks(
 	_ context.Context,
-	_ authorization.TaskScope,
+	scope authorization.TaskScope,
 	filters repository.TaskFilters,
 ) ([]*repository.TaskRecord, int, error) {
 	r.listCalls++
+	r.listScope = scope
 	r.listFilters = filters
 	return nil, 0, nil
 }
@@ -176,6 +178,26 @@ func TestListTasksAppliesValidatedDueDateFilters(t *testing.T) {
 	}
 	if got := repo.listFilters.DueBefore.Format("2006-01-02"); got != dueBefore {
 		t.Fatalf("due_before = %q, want %q", got, dueBefore)
+	}
+}
+
+func TestProjectManagerTaskListUsesManagedProjectScope(t *testing.T) {
+	tenantID := uuid.New()
+	membershipID := uuid.New()
+	repo := &fakeTaskRepository{}
+	service := New(repo, fakeTaskAuthorizer{scope: authorization.TaskScope{
+		TenantID: tenantID, ProjectManagerMembershipID: &membershipID,
+	}})
+
+	_, err := service.ListTasks(context.Background(), authdto.Principal{
+		UserID: uuid.New(), Role: auth.RoleProjectManager, TenantID: &tenantID,
+	}, dto.TaskListQuery{})
+	if err != nil {
+		t.Fatalf("ListTasks() error = %v", err)
+	}
+	if repo.listScope.TenantID != tenantID || repo.listScope.ProjectManagerMembershipID == nil ||
+		*repo.listScope.ProjectManagerMembershipID != membershipID {
+		t.Fatal("Project Manager task listing was not scoped to their managed projects")
 	}
 }
 

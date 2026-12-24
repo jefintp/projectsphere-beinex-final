@@ -274,6 +274,26 @@ func TestTeamMemberProjectListUsesMembershipScope(t *testing.T) {
 	}
 }
 
+func TestProjectManagerProjectListUsesMembershipScope(t *testing.T) {
+	repo := &fakeProjectRepository{}
+	tenantID := uuid.New()
+	membershipID := uuid.New()
+	service := New(repo, fakeProjectAuthorizer{scope: authorization.ProjectScope{
+		TenantID: tenantID, MembershipID: &membershipID,
+	}})
+
+	_, err := service.ListProjects(context.Background(), authdto.Principal{
+		UserID: uuid.New(), Role: auth.RoleProjectManager, TenantID: &tenantID,
+	}, dto.ProjectListQuery{})
+	if err != nil {
+		t.Fatalf("ListProjects() error = %v", err)
+	}
+	if repo.listScope.TenantID != tenantID || repo.listScope.MembershipID == nil ||
+		*repo.listScope.MembershipID != membershipID {
+		t.Fatal("Project Manager project listing was not scoped to the authenticated membership")
+	}
+}
+
 func TestCrossTenantProjectAccessStopsBeforeRepository(t *testing.T) {
 	repo := &fakeProjectRepository{}
 	tenantID := uuid.New()

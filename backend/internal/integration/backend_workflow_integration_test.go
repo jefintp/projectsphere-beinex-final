@@ -100,14 +100,15 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	})
 
 	emails := map[string]string{
-		"adminA":   "admin-a-" + uuid.NewString() + "@integration.test",
-		"managerA": "manager-a-" + uuid.NewString() + "@integration.test",
-		"managerB": "manager-b-" + uuid.NewString() + "@integration.test",
-		"teamA":    "team-a-" + uuid.NewString() + "@integration.test",
-		"teamA2":   "team-a2-" + uuid.NewString() + "@integration.test",
-		"spareA":   "spare-a-" + uuid.NewString() + "@integration.test",
-		"adminB":   "admin-b-" + uuid.NewString() + "@integration.test",
-		"teamB":    "team-b-" + uuid.NewString() + "@integration.test",
+		"adminA":    "admin-a-" + uuid.NewString() + "@integration.test",
+		"managerA":  "manager-a-" + uuid.NewString() + "@integration.test",
+		"managerA2": "manager-a2-" + uuid.NewString() + "@integration.test",
+		"managerB":  "manager-b-" + uuid.NewString() + "@integration.test",
+		"teamA":     "team-a-" + uuid.NewString() + "@integration.test",
+		"teamA2":    "team-a2-" + uuid.NewString() + "@integration.test",
+		"spareA":    "spare-a-" + uuid.NewString() + "@integration.test",
+		"adminB":    "admin-b-" + uuid.NewString() + "@integration.test",
+		"teamB":     "team-b-" + uuid.NewString() + "@integration.test",
 	}
 	tenantIDs := make([]uuid.UUID, 0, 2)
 	t.Cleanup(func() {
@@ -743,6 +744,110 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	}
 	if len(projectList.Projects) != 2 || !projectIDs[projectA.ID] || !projectIDs[managerCreatedProject.ID] {
 		t.Fatalf("Organization A project list leaked other-tenant projects: %+v", projectList.Projects)
+	}
+	type managerDashboardMetrics struct {
+		ManagedProjects            int `json:"managed_projects"`
+		TasksAssignedToTeamMembers int `json:"tasks_assigned_to_team_members"`
+		OverdueTasks               int `json:"overdue_tasks"`
+		PendingTasks               int `json:"pending_tasks"`
+		ProjectProgress            []struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"project_progress"`
+	}
+	type managerDashboardResponse struct {
+		ProjectManager managerDashboardMetrics `json:"project_manager"`
+	}
+
+	baselineManagerDashboard := get("/api/v1/dashboard", projectManagerToken)
+	requireStatus(t, baselineManagerDashboard, http.StatusOK)
+	var baselineDashboard managerDashboardResponse
+	if err := json.Unmarshal(baselineManagerDashboard.recorder.Body.Bytes(), &baselineDashboard); err != nil {
+		t.Fatalf("decode baseline Project Manager dashboard: %v", err)
+	}
+
+	managerA2Response := post("/api/v1/organization/users", adminAToken, map[string]string{
+		"name":      "Project Manager A2",
+		"email":     emails["managerA2"],
+		"password":  integrationPassword,
+		"role_code": auth.RoleProjectManager,
+	})
+	requireStatus(t, managerA2Response, http.StatusCreated)
+	var managerA2 struct {
+		User integrationUser `json:"user"`
+	}
+	if err := json.Unmarshal(managerA2Response.recorder.Body.Bytes(), &managerA2); err != nil {
+		t.Fatalf("decode second Organization A Project Manager: %v", err)
+	}
+	otherManagerProject := createProject(t, post, adminAToken, "Other Manager Project", &managerA2.User.ID)
+	otherManagerProjectPath := "/api/v1/projects/" + otherManagerProject.ID.String()
+	requireStatus(t, post(otherManagerProjectPath+"/members", adminAToken, map[string]string{
+		"user_id": teamA.ID.String(),
+	}), http.StatusCreated)
+	otherManagerTask := createTask(t, post, adminAToken, otherManagerProject.ID, teamA.ID, "Other Manager Task")
+
+	managerProjectList := get("/api/v1/projects", projectManagerToken)
+	requireStatus(t, managerProjectList, http.StatusOK)
+	var managerProjects struct {
+		Projects []struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"projects"`
+		Total int `json:"total"`
+	}
+	if err := json.Unmarshal(managerProjectList.recorder.Body.Bytes(), &managerProjects); err != nil {
+		t.Fatalf("decode Project Manager project list: %v", err)
+	}
+	managerListedProjectIDs := make(map[uuid.UUID]bool, len(managerProjects.Projects))
+	for _, item := range managerProjects.Projects {
+		managerListedProjectIDs[item.ID] = true
+	}
+	if managerProjects.Total != 2 ||
+		!managerListedProjectIDs[projectA.ID] ||
+		!managerListedProjectIDs[managerCreatedProject.ID] ||
+		managerListedProjectIDs[otherManagerProject.ID] {
+		t.Fatalf("Project Manager project list included projects outside their assignments: %+v", managerProjects)
+	}
+
+	managerTaskList := get("/api/v1/tasks", projectManagerToken)
+	requireStatus(t, managerTaskList, http.StatusOK)
+	var managerTasks struct {
+		Tasks []struct {
+			ID        uuid.UUID `json:"id"`
+			ProjectID uuid.UUID `json:"project_id"`
+		} `json:"tasks"`
+	}
+	if err := json.Unmarshal(managerTaskList.recorder.Body.Bytes(), &managerTasks); err != nil {
+		t.Fatalf("decode Project Manager task list: %v", err)
+	}
+	for _, item := range managerTasks.Tasks {
+		if item.ID == otherManagerTask.ID ||
+			(item.ProjectID != projectA.ID && item.ProjectID != managerCreatedProject.ID) {
+			t.Fatalf("Project Manager task list included a task outside their projects: %+v", managerTasks.Tasks)
+		}
+	}
+
+	managerDashboard := get("/api/v1/dashboard", projectManagerToken)
+	requireStatus(t, managerDashboard, http.StatusOK)
+	var managerDashboardData managerDashboardResponse
+	if err := json.Unmarshal(managerDashboard.recorder.Body.Bytes(), &managerDashboardData); err != nil {
+		t.Fatalf("decode Project Manager dashboard: %v", err)
+	}
+	managerProjectIDs := make(map[uuid.UUID]bool, len(managerDashboardData.ProjectManager.ProjectProgress))
+	for _, item := range managerDashboardData.ProjectManager.ProjectProgress {
+		managerProjectIDs[item.ID] = true
+	}
+	if baselineDashboard.ProjectManager.ManagedProjects != 2 ||
+		managerDashboardData.ProjectManager.ManagedProjects != baselineDashboard.ProjectManager.ManagedProjects ||
+		managerDashboardData.ProjectManager.TasksAssignedToTeamMembers != baselineDashboard.ProjectManager.TasksAssignedToTeamMembers ||
+		managerDashboardData.ProjectManager.OverdueTasks != baselineDashboard.ProjectManager.OverdueTasks ||
+		managerDashboardData.ProjectManager.PendingTasks != baselineDashboard.ProjectManager.PendingTasks ||
+		!managerProjectIDs[projectA.ID] ||
+		!managerProjectIDs[managerCreatedProject.ID] ||
+		managerProjectIDs[otherManagerProject.ID] {
+		t.Fatalf(
+			"Project Manager dashboard changed after another manager's project/task was added: before=%+v after=%+v",
+			baselineDashboard.ProjectManager,
+			managerDashboardData.ProjectManager,
+		)
 	}
 	stillPrivateProject, err := client.Project.Query().
 		Where(project.IDEQ(projectB.ID), project.TenantIDEQ(adminB.TenantID)).
