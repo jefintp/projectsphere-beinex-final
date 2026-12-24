@@ -25,8 +25,8 @@
         <thead>
           <tr>
             <th scope="col">Action</th>
+            <th scope="col">Actor</th>
             <th scope="col">Entity</th>
-            <th scope="col">Record ID</th>
             <th scope="col">Date and time</th>
           </tr>
         </thead>
@@ -34,8 +34,8 @@
           @for (log of logs(); track log.id) {
             <tr>
               <td class="log-action">{{ log.action.replaceAll('_', ' ').toLowerCase() }}</td>
+              <td>{{ log.actor_name || 'Unknown actor' }}</td>
               <td class="log-entity">{{ log.entity_type.replaceAll('_', ' ').toLowerCase() }}</td>
-              <td class="log-record-id">{{ log.entity_id }}</td>
               <td>
                 <time [attr.datetime]="log.created_at">{{ log.created_at | date: 'medium' }}</time>
               </td>

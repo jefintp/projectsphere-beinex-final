@@ -73,10 +73,14 @@ func auditListResponse(items []*ent.AuditLog, total, page, pageSize int) AuditLo
 		Logs: make([]AuditLogResponse, 0, len(items)), Page: page, PageSize: pageSize, Total: total,
 	}
 	for _, item := range items {
+		actorName := ""
+		if item.Edges.ActorMembership != nil && item.Edges.ActorMembership.Edges.User != nil {
+			actorName = item.Edges.ActorMembership.Edges.User.Name
+		}
 		response.Logs = append(response.Logs, AuditLogResponse{
 			ID: item.ID, Action: item.Action, EntityType: string(item.EntityType),
 			EntityID: item.EntityID, TenantID: item.TenantID, ActorUserID: item.ActorUserID,
-			ActorMembership: item.ActorMembershipID, CreatedAt: item.CreatedAt,
+			ActorMembership: item.ActorMembershipID, ActorName: actorName, CreatedAt: item.CreatedAt,
 		})
 	}
 	return response

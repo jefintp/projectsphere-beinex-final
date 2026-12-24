@@ -14,6 +14,7 @@ type AuditLogResponse struct {
 	TenantID        *uuid.UUID `json:"tenant_id,omitempty"`
 	ActorUserID     *uuid.UUID `json:"actor_user_id,omitempty"`
 	ActorMembership *uuid.UUID `json:"actor_membership_id,omitempty"`
+	ActorName       string     `json:"actor_name"`
 	CreatedAt       time.Time  `json:"created_at"`
 }
 

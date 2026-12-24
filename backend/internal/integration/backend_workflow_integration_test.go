@@ -450,7 +450,9 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 	requireStatus(t, auditResponse, http.StatusOK)
 	var auditEntries struct {
 		Logs []struct {
-			Action string `json:"action"`
+			Action    string    `json:"action"`
+			EntityID  uuid.UUID `json:"entity_id"`
+			ActorName string    `json:"actor_name"`
 		} `json:"logs"`
 	}
 	if err := json.Unmarshal(auditResponse.recorder.Body.Bytes(), &auditEntries); err != nil {
@@ -472,6 +474,18 @@ func TestPostgresBackendCriticalWorkflowAndTenantIsolation(t *testing.T) {
 		if !auditedActions[action] {
 			t.Errorf("audit logs are missing action %q", action)
 		}
+	}
+	foundProjectUpdateActor := false
+	for _, entry := range auditEntries.Logs {
+		if entry.Action == "project_updated" && entry.EntityID == projectA.ID {
+			foundProjectUpdateActor = true
+			if entry.ActorName != "Organization Admin" {
+				t.Errorf("project update actor name = %q, want Organization Admin", entry.ActorName)
+			}
+		}
+	}
+	if !foundProjectUpdateActor {
+		t.Errorf("audit logs are missing project update for project %s", projectA.ID)
 	}
 	commentList := get(commentPath, teamAToken)
 	requireStatus(t, commentList, http.StatusOK)

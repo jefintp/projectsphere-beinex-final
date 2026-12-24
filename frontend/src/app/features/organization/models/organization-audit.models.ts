@@ -6,6 +6,7 @@ export interface OrganizationAuditLog {
   tenant_id?: string;
   actor_user_id?: string;
   actor_membership_id?: string;
+  actor_name: string;
   created_at: string;
 }
 

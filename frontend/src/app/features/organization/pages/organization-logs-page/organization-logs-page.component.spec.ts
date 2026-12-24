@@ -35,6 +35,7 @@ describe('OrganizationLogsPageComponent', () => {
           action: 'task_updated',
           entity_type: 'TASK',
           entity_id: 'task-1',
+          actor_name: 'Taylor Team Member',
           created_at: '2026-03-01T10:00:00Z',
         },
       ],
@@ -46,10 +47,16 @@ describe('OrganizationLogsPageComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Organization Logs');
     expect(fixture.nativeElement.textContent).toContain('task updated');
+    expect(fixture.nativeElement.textContent).toContain('Taylor Team Member');
     expect(fixture.nativeElement.textContent).toContain('Action');
+    expect(fixture.nativeElement.textContent).toContain('Actor');
     expect(fixture.nativeElement.textContent).toContain('Entity');
-    expect(fixture.nativeElement.textContent).toContain('Record ID');
-    expect(fixture.nativeElement.textContent).toContain('task-1');
+    expect(fixture.nativeElement.textContent).toContain('Date and time');
+    expect(fixture.nativeElement.textContent).not.toContain('Record ID');
+    expect(fixture.nativeElement.textContent).not.toContain('task-1');
+    expect(
+      Array.from(fixture.nativeElement.querySelectorAll('thead th'), (heading: Element) => heading.textContent?.trim()),
+    ).toEqual(['Action', 'Actor', 'Entity', 'Date and time']);
     expect(fixture.nativeElement.querySelector('.table-wrap table')).not.toBeNull();
   });
 

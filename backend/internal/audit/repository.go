@@ -129,6 +129,9 @@ func (r *Repository) ListTenant(ctx context.Context, tenantID uuid.UUID, offset,
 		return nil, 0, fmt.Errorf("count tenant audit logs: %w", err)
 	}
 	items, err := query.
+		WithActorMembership(func(query *ent.MembershipQuery) {
+			query.WithUser()
+		}).
 		Order(ent.Desc(auditlogmodel.FieldCreatedAt), ent.Desc(auditlogmodel.FieldID)).
 		Offset(offset).
 		Limit(limit).

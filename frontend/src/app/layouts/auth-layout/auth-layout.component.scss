@@ -69,10 +69,19 @@
 
 .auth-story-brand {
   align-items: center;
+  color: inherit;
   display: inline-flex;
   font-size: 1.08rem;
   font-weight: 750;
   gap: var(--space-3);
+  text-decoration: none;
+  width: fit-content;
+}
+
+.auth-story-brand:focus-visible {
+  border-radius: var(--radius-md);
+  outline: 3px solid var(--color-on-brand);
+  outline-offset: 4px;
 }
 
 .auth-story-mark {
